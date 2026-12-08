@@ -1,0 +1,5 @@
+interface:
+  display_name: "Braindump"
+  short_description: "Turn a ramble into /jjx threads you pick"
+policy:
+  allow_implicit_invocation: false

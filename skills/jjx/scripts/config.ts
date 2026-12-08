@@ -23,7 +23,7 @@ export function gitRoot(cwd = process.cwd()): string | null {
 // The main checkout's root, even from a linked worktree. `.jjx/` is gitignored,
 // so a fresh worktree has no repo config of its own.
 // Falls back to --show-toplevel when the git dir isn't shared (e.g. --separate-git-dir).
-function mainRoot(cwd: string): string | null {
+export function mainRoot(cwd: string): string | null {
   const r = Bun.spawnSync(["git", "rev-parse", "--path-format=absolute", "--absolute-git-dir", "--git-common-dir"], { cwd, stderr: "ignore" });
   if (r.exitCode !== 0) return null;
   const [gitDir, commonDir] = r.stdout.toString().trim().split("\n");

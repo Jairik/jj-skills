@@ -1,0 +1,5 @@
+interface:
+  display_name: "Go Crazy"
+  short_description: "Autonomous run to done, with a report to review"
+policy:
+  allow_implicit_invocation: false

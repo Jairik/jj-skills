@@ -14,6 +14,7 @@ Add `-a '*'` to any `npx skills add` command to target every installed agent. Fo
 | `grilling` | `mattpocock/skills` | `npx skills add mattpocock/skills -s grilling -g` |
 | `sharpen` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s sharpen -g` |
 | `how` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s how -g` |
+| `teach` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s teach -g` |
 | `why` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s why -g` |
 | `architect` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s architect -g` |
 | `unslop` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s unslop -g` |
@@ -22,7 +23,6 @@ Add `-a '*'` to any `npx skills add` command to target every installed agent. Fo
 | `interrogate` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s interrogate -g` |
 | `arena` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s arena -g` |
 | `swarm` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s swarm -g` |
-| `thermo-nuclear-review` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s thermo-nuclear-review -g` |
 | `technical-writing` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s technical-writing -g` |
 | `no-prose` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s no-prose -g` |
 | `benchmark-checklist` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s benchmark-checklist -g` |
@@ -45,14 +45,15 @@ Add `-a '*'` to any `npx skills add` command to target every installed agent. Fo
 | `principle-separate-before-serializing-shared-state` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s principle-separate-before-serializing-shared-state -g` |
 | `principle-subtract-before-you-add` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s principle-subtract-before-you-add -g` |
 | `prototype` | `mattpocock/skills` | `npx skills add mattpocock/skills -s prototype -g` |
-| `code-review` | `mattpocock/skills` | `npx skills add mattpocock/skills -s code-review -g` |
-| `wayfinder` | `mattpocock/skills` | `npx skills add mattpocock/skills -s wayfinder -g` |
+| `domain-modeling` | `mattpocock/skills` | `npx skills add mattpocock/skills -s domain-modeling -g` |
+| `research` | `mattpocock/skills` | `npx skills add mattpocock/skills -s research -g` |
 
 ## Tools
 
 | Tool | Scope | Purpose |
 | --- | --- | --- |
-| Bun | required | Runs `jjx` scripts (`config.ts`, `risk.ts`, `index-playbooks.ts`, `check-playbooks.mjs`) with native TOML parsing |
+| Bun | required | Runs `jjx` scripts (`config.ts`, `risk.ts`, `index-playbooks.ts`, `check-playbooks.mjs`, `tickets.ts`, `prototype-index.ts`) with native TOML parsing |
+| `bun install` | contributors only | Installs the pinned dev tools (`typescript`, `@types/bun`, `@biomejs/biome`) for `bun run typecheck` and `bun run lint` |
 | Kokoro (via `uv`) | video skills only | Local TTS narration (`-narrated`, `-youtube`) |
 | ffmpeg | video skills only | Video encoding, captions, and muxing |
 | Chromium | video skills only | Headless frame capture |

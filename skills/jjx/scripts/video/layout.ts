@@ -102,7 +102,7 @@ function flow(f: LayoutFields): string {
   let [cols, rows] = Array.isArray(f.grid) ? f.grid : [1, 1];
   const boxes = nodes.map((n, i) => {
     const where = `nodes[${i}]`;
-    const [c, r] = Array.isArray(n?.at) ? n.at : [];
+    const [c = 0, r = 0] = Array.isArray(n?.at) ? n.at : []; // a missing coordinate becomes 0, which the check below rejects
     if (![c, r].every((v) => Number.isInteger(v) && v >= 1 && v <= 12)) fail(`${where}: at must be [column, row], each 1 to 12`);
     [cols, rows] = [Math.max(cols, c), Math.max(rows, r)];
     const key = n.id ?? str(n.text, `${where}.text`);

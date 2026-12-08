@@ -25,7 +25,7 @@ if (!arg || process.argv.length > 3) die("usage: bun render.ts <dir>");
 const dir = resolve(arg);
 const out = join(dirname(dir), `${basename(dir)}.mp4`);
 
-let scene;
+let scene: ReturnType<typeof parseScene> | undefined;
 try {
   scene = parseScene(JSON.parse(readFileSync(join(dir, "scene.json"), "utf8")));
 } catch (e) {
@@ -54,7 +54,7 @@ const css = readFileSync(join(import.meta.dir, "slide.css"), "utf8");
 const names = slides.map((s, i) => s.html ?? `${id(i)} (${s.layout})`);
 const pages = slides.map((s, i) => {
   if (s.html) return inside(s.html, "slide file");
-  let page;
+  let page: string | undefined;
   try {
     page = expand(s as LayoutFields, css, (f) => pathToFileURL(inside(f, "image")).href);
   } catch (e) {
@@ -114,12 +114,18 @@ const added = units.map((u, n) => wordsAdded(n ? units[n - 1].text : "", u.text,
 const timeline = plan(units.map((u, n) => ({ frames: u.frames, added: added[n], narration: voiced?.[n].duration, cut: u.k > 0 })));
 const sec = (f: number) => +(f / FPS).toFixed(4);
 const cues = timeline.slides.map((p, n) => slideCues(p, voiced ? voiced[n].cues : slides[units[n].slide].subtitle!));
-cues.forEach((c, n) => put(join(build, `${units[n].uid}.ass`), assFile(c)));
+cues.forEach((c, n) => {
+  put(join(build, `${units[n].uid}.ass`), assFile(c));
+});
 
 // 4. Encode (cwd = build, so filter args use plain relative names)
 const args = ["-y", "-hide_banner", "-loglevel", "error"];
-units.forEach((u) => args.push("-framerate", String(FPS), "-i", `${id(u.slide)}/${u.k}/%04d.png`));
-voiced?.forEach((v) => args.push("-i", basename(v.wav)));
+units.forEach((u) => {
+  args.push("-framerate", String(FPS), "-i", `${id(u.slide)}/${u.k}/%04d.png`);
+});
+voiced?.forEach((v) => {
+  args.push("-i", basename(v.wav));
+});
 const graph: string[] = [];
 timeline.slides.forEach((p, n) => {
   graph.push(

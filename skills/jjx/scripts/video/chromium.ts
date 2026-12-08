@@ -72,7 +72,11 @@ export async function captureAll(
       browsers.map(async (b) => {
         while (!failed.length && next < pages.length) {
           const i = next++;
-          await b.capture(pages[i].html, pages[i].outDir, opts).then((p) => (parts[i] = p), (e) => failed.push({ i, e }));
+          await b.capture(pages[i].html, pages[i].outDir, opts).then((p) => {
+            parts[i] = p;
+          }, (e) => {
+            failed.push({ i, e });
+          });
         }
       }),
     );
@@ -126,7 +130,9 @@ export async function launch(bin: string, timeout = 30_000): Promise<Browser> {
   };
   const timed = <T>(p: Promise<T>, what: string): Promise<T> => {
     let timer: Timer;
-    const late = new Promise<never>((_, fail) => (timer = setTimeout(() => fail(new Error(`timed out after ${timeout} ms: ${what}`)), timeout)));
+    const late = new Promise<never>((_, fail) => {
+      timer = setTimeout(() => fail(new Error(`timed out after ${timeout} ms: ${what}`)), timeout);
+    });
     return Promise.race([p, late]).finally(() => clearTimeout(timer));
   };
 
@@ -155,8 +161,15 @@ export async function launch(bin: string, timeout = 30_000): Promise<Browser> {
     );
     reader.releaseLock();
     proc.stderr.cancel().catch(() => {});
-    ws = new WebSocket(url);
-    await timed(new Promise((ok, fail) => ((ws!.onopen = ok), (ws!.onerror = fail))), "DevTools connection");
+    const socket = new WebSocket(url);
+    ws = socket;
+    await timed(
+      new Promise((ok, fail) => {
+        socket.onopen = ok;
+        socket.onerror = fail;
+      }),
+      "DevTools connection",
+    );
   } catch (e) {
     await close();
     throw e;

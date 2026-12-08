@@ -171,8 +171,9 @@ Confirmed: also add the symlink `.claude/skills/verify → ../../.agents/skills/
 | `look-for-stale-tickets` | report stale or closable tickets. Stale = no change in 14 days, or the linked human issue is closed. Only reports; closing asks first | new (tiny) |
 | `get-next-ticket` | next = `status: ready`, every `blocked_by` item done, lowest id wins. Shows the ticket, then asks "start with `/jjx`?" and uses the stored level, with no reclassification | new (tiny) |
 
-Tracker skills default to the agent tracker (`.jjx/tickets/`); `--human` switches to GitHub.
 | `review-pr` | review PR #N with chosen models and a per-repo methodology template | pstack `thermo-nuclear-review` + Matt `code-review` (standards + spec) |
+
+Tracker skills default to the agent tracker (`.jjx/tickets/`); `--human` switches to GitHub.
 
 **`review-pr` (confirmed):** `--pr 123 --models a,b`. Config key `review.template` points to a standards/methodology file (repo overrides global); bundled default used if unset. Output always saved to `.jjx/reviews/pr-<n>.md`; posting to GitHub asks first (irreversible rule).
 
@@ -217,7 +218,15 @@ Proposed split:
 
 **MVP check:** `skeall` audit on each SKILL.md → ~3 real tasks per level (L0, L1) in a real repo → log issues here → fix before building more.
 
-**Later:** L2/L3 handoff + orchestration, `go-crazy`, `map-this`, `prototype-this-shi`, `review-pr`, `explain-this`, tracker skills.
+**Later: built (2026-12-08).** L2/L3 handoff + orchestration, `go-crazy`, `map-this`, `prototype-this-shi`, `review-pr`, `explain-this`, `braindump`, `get-next-ticket`, `look-for-stale-tickets`. Specs above held; decisions worth keeping:
+- The L2/L3 orchestrator steps live in `skills/jjx/orchestrate.md`; `jjx` plans and hands off, and `go-crazy` follows the same file.
+- Config presets `levels.2.grill`, `levels.3.grill`, and `levels.3.interrogate` carry the L2/L3 differences.
+- `roles.reviewer` is one model or a list; every listed reviewer runs.
+- The bundled role tags use T3 provider ids (`claudeAgent/…`).
+- `review.md` adds a Correctness section beside Standards and Spec.
+- `map-this` decision tickets live in `<agent_dir>/<slug>/` with a `type:` key.
+- Tracker logic (`get-next-ticket`, `look-for-stale-tickets`) is in `skills/jjx/scripts/tickets.ts`.
+- `typecheck` and `lint` checks added (TypeScript 7.0.2, Biome 2.2.4).
 
 ## Repo layout (confirmed)
 
@@ -301,16 +310,15 @@ T3 facts (from `orchestrator_capabilities`): T3 can delegate across providers. E
 
 `setup-jjx` shows which file each value came from.
 
-## Config sketch (proposed; real file will be TOML)
+## Config sketch (proposed; the real file is TOML, see `skills/jjx/templates/config.toml`)
 
 ```jsonc
 {
-  "roles": { "planner": "…@high", "orchestrator": "…@high", "worker": "…", "reviewer": "…@high" },
-  "levels": { "0": {…}, "1": {…}, "2": {…}, "3": {…} },
-  "risk": { "globs": ["**/migrations/**", "**/auth/**"], "maxFiles": 5 },
+  "roles": { "planner": "…@high", "orchestrator": "…@high", "worker": "…", "reviewer": ["…@high", "…@high"], "explore": "…" },
+  "levels": { "0": { "deslop_lines": 40 }, "2": { "grill": "adaptive" }, "3": { "grill": "thorough", "interrogate": 2 } },
+  "risk": { "sensitive": ["**/migrations/**", "**/auth/**"], "max_files": 5, "max_lines": 200 },
   "checks": { "test": "pnpm test", "typecheck": "pnpm tsc --noEmit" },
-  "worktree": "default",
-  "trackers": { "human": { "type": "linear" }, "agent": { "type": "markdown", "dir": ".jjx/tickets" } },
+  "trackers": { "human": "linear", "agent_dir": ".jjx/tickets" },
   "prototype": { "workers": 5 },
   "review": { "template": ".jjx/review.md" }
 }

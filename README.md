@@ -6,10 +6,18 @@ A small, harness-agnostic skill suite for coding agents (T3 Code, Claude Code, C
 
 | Skill | What it does |
 |---|---|
-| `jjx` | Picks a level (L0–L3) and playbook for a task. Runs L0–L1 inline with risk checks and a 4-line summary; writes a brief and hands off L2–L3. |
+| `jjx` | Picks a level (L0–L3) and playbook for a task. Runs L0–L1 inline with risk checks and a 4-line summary. L2–L3 plan (grill, brief, tickets, your approval) and hand off to an orchestrator thread. |
 | `classify` | Classifies a task by level and playbook only, then asks whether to continue with `/jjx`. |
 | `setup-jjx` | Configures role models, the repo tracker, and check commands in `~/.config/jjx/config.toml` and `.jjx/config.toml`. |
 | `break-this-shi` | Splits a plan, spec, or conversation into best-guess tracer-bullet tickets, without grilling. |
+| `map-this` | Maps work too big for L3 as decision tickets in the agent tracker, then publishes the actionable map to GitHub as one parent issue with a sub-issue per leaf. From Matt's `wayfinder`. |
+| `go-crazy` | Runs a task to done with no human checks, in a worktree: unanswered questions are logged as guesses, stuck tickets skip their dependents, and a report lands in `.jjx/reports/`. Never pushes unless told. |
+| `get-next-ticket` | Shows the next ready, unblocked ticket (lowest id) and asks whether to start it with `/jjx` at its stored level. Agent tracker by default, `--human` for GitHub. |
+| `look-for-stale-tickets` | Reports tickets with no change in 14 days or whose linked human issue is closed. Only reports; closing asks first. |
+| `braindump` | Turns a ramble into a numbered table of actionable items (suggested level, one-line prompt), then launches a T3 thread running `/jjx` for each pick. Non-actionable notes are parked. |
+| `explain-this` | Explains one open question from the grill in its own interactive thread, then sends a 5-line decision note back to the parent. Falls back to a subagent outside T3. |
+| `prototype-this-shi` | Fans a UI idea out to N workers (default 5) as standalone HTML variants in one viewer with tabs and keys. Calls Matt's `prototype`. |
+| `review-pr` | Reviews PR #N with one or more models (`--pr`, `--models`, `review.template`), merged into `.jjx/reviews/pr-<n>.md`. Posting asks first. From pstack's `thermo-nuclear-review` and Matt's `code-review`. |
 | `visualize-this-shi-ketchup` | Short silent video of subtitled slides explaining a change, `before` or `after`. Experimental. |
 | `visualize-this-shi-narrated` | The same, with a local Kokoro voice and captions. Experimental. |
 | `visualize-this-shi-youtube` | Narrated, YouTube-explainer style: parts appear as they are said, with screenshots. Experimental. |
@@ -24,8 +32,8 @@ A small, harness-agnostic skill suite for coding agents (T3 Code, Claude Code, C
 |---|---|---|
 | L0 | tiny tweak | in place, cheap checks |
 | L1 | one targeted change | worktree, risk check before and after, one behavior check |
-| L2 | larger or sensitive | brief + handoff to a new thread |
-| L3 | largest or riskiest | brief + handoff to a new thread |
+| L2 | larger or sensitive | grill, brief, tickets, your approval, then an orchestrator thread: one worker per ticket, checks re-run, one smoke run, a final reviewer |
+| L3 | largest or riskiest | the same, plus an independent verifier per ticket, `blast-radius`, and `interrogate` or `arena` when they fit |
 
 ## Install
 
@@ -35,6 +43,10 @@ npx skills add Jairik/jj-skills --skill '*' -g
 
 Then run `/setup-jjx` once outside a repo (global roles) and once in each repo (checks, tracker). Skills that jjx calls but doesn't bundle, and the tools the video skills need (Bun, ffmpeg, Chromium, Kokoro), are listed in [PREREQUISITES.md](PREREQUISITES.md).
 
-The jjx and video skills are user-invoked only (`/jjx`, `/setup-jjx`, …); the pstack copies keep upstream's settings. Per-repo state lives in `.jjx/`, which is gitignored.
+Every skill in the suite except the pstack copies is user-invoked only (`/jjx`, `/setup-jjx`, …); the pstack copies keep upstream's settings. Per-repo state lives in `.jjx/`, which is gitignored.
+
+## Develop
+
+Run `bun install`, then `bun test`, `bun run typecheck`, and `bun run lint`.
 
 Design notes and open decisions: [NOTES.md](NOTES.md).

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Get Next Ticket"
+  short_description: "Show the next ready, unblocked ticket and offer to start it"
+policy:
+  allow_implicit_invocation: false

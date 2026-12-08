@@ -96,13 +96,16 @@ m.slides.forEach((s: any, i: number) => {
   const id = `s${String(s.slide).padStart(2, "0")}${s.label.includes(".") ? s.label.slice(s.label.indexOf(".")) : ""}`;
   s.cues.forEach((c: any, k: number) => {
     const [from, to] = [Math.max(c.start, a), Math.min(c.end, b)];
-    if (from >= to) return notes.push(`caption ${k + 1} is never up during the hold`);
+    if (from >= to) {
+      notes.push(`caption ${k + 1} is never up during the hold`);
+      return;
+    }
     const t = (from + to) / 2;
     if (!hasCaption(strip(t))) notes.push(`no caption ${k + 1} in the strip at ${t.toFixed(2)}s`);
     ff(["-y", "-ss", String(t), "-i", video, "-frames:v", "1", "-vf", "scale=640:-2", join(build, "check", `${id}-${k + 1}.png`)]);
   });
   if (!s.cues.length) notes.push("no caption");
-  notes.forEach((x) => problems.push(`slide ${s.label}: ${x}`));
+  for (const x of notes) problems.push(`slide ${s.label}: ${x}`);
   const voice = s.narration ? `${(s.narration.end - s.narration.start).toFixed(1)}s` : "-";
   rows.push(`${s.label.padStart(5)}  ${String(s.added).padStart(5)}  ${s.required.toFixed(1).padStart(5)}s  ${hold.toFixed(1).padStart(5)}s  ${voice.padStart(5)}  ${notes.length ? "FAIL" : "ok"}`);
 });

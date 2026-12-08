@@ -1,10 +1,10 @@
 ---
 name: jjx
-description: Pick a level (L0-L3) and playbook for a task, run small tasks inline, and prepare a handoff for larger ones.
+description: Pick a level (L0-L3) and playbook for a task, run small tasks inline, and plan then hand larger ones to an orchestrator thread. Use for /jjx.
 disable-model-invocation: true
 ---
 
-`<jjx>` is this skill's base directory, as an absolute path. Run its scripts with the target repo root as the working directory. If `<jjx>/scripts/config.ts`, `<jjx>/scripts/risk.ts`, `<jjx>/scripts/check-playbooks.mjs`, `<jjx>/playbooks/INDEX.md`, `<jjx>/templates/config.toml`, or `<jjx>/templates/summary.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
+`<jjx>` is this skill's base directory, as an absolute path. Run its scripts with the target repo root as the working directory. If `<jjx>/scripts/config.ts`, `<jjx>/scripts/risk.ts`, `<jjx>/scripts/check-playbooks.mjs`, `<jjx>/playbooks/INDEX.md`, `<jjx>/templates/config.toml`, `<jjx>/templates/ticket.md`, `<jjx>/templates/summary.md`, or `<jjx>/orchestrate.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
 
 ## 1. Classify
 
@@ -46,12 +46,26 @@ Announce `→ L<N> · <playbook> · <one-line reason>`. L0–L1 continue; L2–L
 6. Run `bun <jjx>/scripts/risk.ts --diff <starting commit>`. If it prints a trigger, review the diff before finishing. If the review changes behavior, rerun the check.
 7. End with `<jjx>/templates/summary.md`. Leave the change uncommitted and name the worktree and branch under `Side effects:`.
 
-### L2–L3 (handoff only for now)
-After the user confirms, write `.jjx/briefs/<slug>.md`: goal, tagged assumptions, open decisions, playbook labels, and the configured orchestrator, worker, and reviewer models. Ask the executing thread to end with `<jjx>/templates/summary.md`. In T3, launch a new thread on the orchestrator model in a worktree, with `Read <absolute brief path>` as its first message, and return its link. Elsewhere, print the brief path and a one-line command to start it.
+### L2–L3
+This thread plans and hands off. It writes no code. Read the level's presets from `bun <jjx>/scripts/config.ts --level <N>`.
+
+1. **Grill.** Call the `grilling` skill, at depth `levels.<N>.grill`: `adaptive` asks only what the code can't answer, `thorough` walks the whole design tree. If the task turns out far bigger than expected, stop and recommend `/map-this`. At L3, when the task asserts something about existing code, run `blast-radius` before designing against it.
+2. **Write the shared-understanding doc** to `.jjx/briefs/<slug>.md` in the primary checkout. Sections: Goal, Level, Models, Assumptions (tagged), Standing rules, Tickets, Verification, Open decisions, Finish. Also record the starting commit and the absolute path of `<jjx>/orchestrate.md`, which the executing thread follows. Models is a table of `provider/model@effort` for `orchestrator`, `worker`, `reviewer`, `explore`, and at L3 the independent verifier (`roles.worker`, a fresh agent that didn't write the ticket). `roles.reviewer` is one model or a list: list every one, each runs.
+3. **Write the tickets** to `trackers.agent_dir` in the primary checkout, using `<jjx>/templates/ticket.md`. Split as `break-this-shi` does (its steps 3–4), with a playbook label and at most 3 checks per ticket. Name each ticket by absolute path in the brief's Tickets table.
+4. **Get approval.** Show, in one message: the shared understanding, the tickets, and the model plan. Wait for the user.
+5. **Hand off.** In T3, launch a new thread on the orchestrator model with `Read <absolute brief path>` as its first message, and return its link. Pass `workspaceStrategy: {type: "worktree", branch: "jjx/<slug>", baseRef: <starting commit>, startFromOrigin: false}` so `t3_thread_launch` creates the worktree on `jjx/<slug>` and binds the thread to it. Elsewhere, create a worktree on `jjx/<slug>`, print the brief path and a one-line command to start it.
+
+**Models.** Each role is `provider/model@effort`. Set the effort under the provider's own name: Claude `effort`, Codex `reasoningEffort`, OpenCode `variant`, Antigravity `thought_level`. A model from another provider than the thread's runs through `delegate_task` in T3.
+
+**L3 also:**
+- In the brief, mark each ticket whose feature has several valid shapes for `arena` (the Tickets table's `Arena` column: `yes` or blank), and say whether the design is contested, for `interrogate` (Verification: `Contested: yes | no`; `levels.3.interrogate` adversaries).
+- In the approval message, show the planned agent count first: workers, verifiers, reviewers, `arena` runners and its cross-judge (`levels.3.arena` runners plus one cross-judge per marked ticket, the judge from another model family than the orchestrator's), and `interrogate` adversaries. Then show the ceiling: the count plus up to three fix rounds per ticket (a fix worker and a fresh verifier each), and a fresh reviewer for each fix after final review that changes behavior. The orchestrator stays within it.
+- If the repo has no `verify` skill (`.agents/skills/verify`), suggest the sibling `create-verification-skill` skill. `run` is the fallback until then.
+- If the blast radius touches races, state machines, or parsers, offer the sibling `create-formal-verification-skill` skill. The user approves it.
 
 ## Every level
 
 - **Irreversible actions** (force-push, delete production data, send external messages) still require confirmation. Reversible actions (write code, edit notes, split tasks) should proceed without blocking.
-- **A `failed` check blocks done.**
+- **A `failed` check blocks done.** At L2–L3 so do `unable` and `not run`; only at L2 may the user waive them.
 - **Keep helpful comments.** Remove only comments that are wrong or merely restate the code. Skip any `/no-comments` step a playbook names.
 - **User-facing output:** prefer Mermaid diagrams and tables over walls of text; plain words, minimal jargon, without dropping any of the point. Agent-to-agent messages stay terse and structured.

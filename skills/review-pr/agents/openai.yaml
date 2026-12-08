@@ -1,0 +1,5 @@
+interface:
+  display_name: "Review PR"
+  short_description: "Review a PR with chosen models, merged into one file"
+policy:
+  allow_implicit_invocation: false

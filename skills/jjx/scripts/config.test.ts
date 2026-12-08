@@ -68,7 +68,7 @@ describe("config.ts", () => {
       `
 [roles]
 worker = "codex/gpt-5@medium"
-planner = "claude/claude-opus-5-5@max"
+planner = "claudeAgent/claude-opus-5-5@max"
 
 [levels.0]
 deslop_lines = 60
@@ -82,7 +82,7 @@ max_files = 8
       join(repo, ".jjx/config.toml"),
       `
 [roles]
-worker = "claude/claude-sonnet-5-5@low"
+worker = "claudeAgent/claude-sonnet-5-5@low"
 
 [checks]
 test = "bun test"
@@ -99,9 +99,9 @@ max_files = 10
     expect(res.exitCode).toBe(0);
     const lines = res.stdout.split("\n");
 
-    expect(lines).toContain('roles.orchestrator = "claude/claude-opus-5-5@high"  # bundled');
-    expect(lines).toContain('roles.planner = "claude/claude-opus-5-5@max"  # global');
-    expect(lines).toContain('roles.worker = "claude/claude-sonnet-5-5@low"  # repo');
+    expect(lines).toContain('roles.orchestrator = "claudeAgent/claude-opus-5-5@high"  # bundled');
+    expect(lines).toContain('roles.planner = "claudeAgent/claude-opus-5-5@max"  # global');
+    expect(lines).toContain('roles.worker = "claudeAgent/claude-sonnet-5-5@low"  # repo');
     expect(lines).toContain("levels.0.deslop_lines = 60  # global");
     expect(lines).toContain('checks.test = "bun test"  # repo');
     expect(lines).toContain('checks.lint = ""  # bundled');
@@ -124,9 +124,9 @@ max_files = 10
     const res = runConfig(repo, home, ["--sources"]);
     expect(res.exitCode).toBe(0);
     const lines = res.stdout.split("\n");
-    for (const line of lines) expect(line).toMatch(/  # (bundled|global|repo)$/);
+    for (const line of lines) expect(line).toMatch(/ {2}# (bundled|global|repo)$/);
     expect(lines).toContain('risk.sensitive = ["a/**","a/**","a/**"]  # repo');
-    expect(lines.find((l) => l.startsWith("risk.dependency = "))).toMatch(/  # bundled$/);
+    expect(lines.find((l) => l.startsWith("risk.dependency = "))).toMatch(/ {2}# bundled$/);
   });
 
   test("slices output to shared keys plus matching levels.N with --level", () => {
@@ -156,6 +156,25 @@ interrogate = 2
     expect(l2.stdout).toContain("levels.2.interrogate = 2  # repo");
     expect(l2.stdout).not.toContain("levels.0.");
     expect(l2.stdout).not.toContain("levels.1.");
+  });
+
+  test("a list-valued roles.reviewer replaces the bundled string and prints back as a list", () => {
+    const { home, repo } = makeTempEnv();
+    writeFile(
+      join(home, ".config/jjx/config.toml"),
+      '[roles]\nreviewer = ["codex/gpt-6.2-sol@high", "antigravity/gemini-4-neon@high"]\n',
+    );
+
+    const res = runConfig(repo, home, ["--sources"]);
+    expect(res.exitCode).toBe(0);
+    expect(res.stdout.split("\n")).toContain(
+      'roles.reviewer = ["codex/gpt-6.2-sol@high","antigravity/gemini-4-neon@high"]  # global',
+    );
+
+    // The printed line must parse back to the same list (what a skill reading it sees).
+    const line = res.stdout.split("\n").find((l) => l.startsWith("roles.reviewer = "))!;
+    const value = line.slice("roles.reviewer = ".length).replace(/ {2}# global$/, "");
+    expect(JSON.parse(value)).toEqual(["codex/gpt-6.2-sol@high", "antigravity/gemini-4-neon@high"]);
   });
 
   test("works from a repo subdirectory and outside any git repo (global only)", () => {

@@ -28,7 +28,9 @@ const manifest = (dir: string) => JSON.parse(readFileSync(join(dir, "build/manif
 function scene(name: string, slides: { body: string; subtitle?: string; narration?: string }[]) {
   const dir = join(base, name);
   mkdirSync(dir, { recursive: true });
-  slides.forEach((s, i) => writeFileSync(join(dir, `${i + 1}.html`), `<!doctype html><html><head></head><body>${s.body}</body></html>`));
+  slides.forEach((s, i) => {
+    writeFileSync(join(dir, `${i + 1}.html`), `<!doctype html><html><head></head><body>${s.body}</body></html>`);
+  });
   const json = slides.map((s, i) => ({ html: `${i + 1}.html`, subtitle: s.subtitle, narration: s.narration }));
   writeFileSync(join(dir, "scene.json"), JSON.stringify({ slides: json }));
   return dir;

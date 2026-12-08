@@ -73,7 +73,10 @@ describe("layouts", () => {
         ],
       },
       "",
-      (src) => (files.push(src), `file:///scene/a%23b.png`),
+      (src) => {
+        files.push(src);
+        return `file:///scene/a%23b.png`;
+      },
     );
     expect(files).toEqual(["shots/after.png"]);
     expect(html).toContain('<div class="frame zoom" data-cue="2"><img class="shot" src="file:///scene/a%23b.png">');

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Prototype This Shi"
+  short_description: "Several standalone HTML variants of a UI idea, one worker each"
+policy:
+  allow_implicit_invocation: false

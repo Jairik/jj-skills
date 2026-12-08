@@ -1,0 +1,5 @@
+interface:
+  display_name: "Map This"
+  short_description: "Map work too big for L3 as decision tickets"
+policy:
+  allow_implicit_invocation: false

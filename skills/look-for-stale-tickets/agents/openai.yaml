@@ -1,0 +1,5 @@
+interface:
+  display_name: "Look For Stale Tickets"
+  short_description: "Report stale or closable tickets"
+policy:
+  allow_implicit_invocation: false

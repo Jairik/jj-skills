@@ -140,7 +140,7 @@ describe("risk.ts", () => {
     expect(planned).toMatchObject({ exitCode: 0, stdout: "size: 6 files > 5" });
 
     // >200 lines in a single untracked non-source file triggers line threshold.
-    writeFile(join(repo, "big.txt"), Array.from({ length: 205 }, (_, i) => `line ${i}`).join("\n") + "\n");
+    writeFile(join(repo, "big.txt"), `${Array.from({ length: 205 }, (_, i) => `line ${i}`).join("\n")}\n`);
     const diff = runRisk(repo, home, ["--diff"]);
     expect(diff).toMatchObject({ exitCode: 0, stdout: "size: 205 lines > 200" });
   });
@@ -213,7 +213,7 @@ describe("risk.ts", () => {
 
     unlinkSync(join(repo, 'auth/key"map.json'));
     unlinkSync(join(repo, "auth/line\nbreak.json"));
-    writeFile(join(repo, '.env"local'), Array.from({ length: 201 }, (_, i) => `K${i}=1`).join("\n") + "\n");
+    writeFile(join(repo, '.env"local'), `${Array.from({ length: 201 }, (_, i) => `K${i}=1`).join("\n")}\n`);
     writeFile(join(repo, "component files/café lib.ts"), "export const x = 1;\n");
 
     const diff = runRisk(repo, home, ["--diff"]);
@@ -313,7 +313,7 @@ describe("risk.ts", () => {
   });
 
   test("regression 5: renames use -M (not deletion, no 2x lines, checks both paths) and planned paths dedupe", () => {
-    const body = Array.from({ length: 150 }, (_, i) => `const v${i} = ${i};`).join("\n") + "\n";
+    const body = `${Array.from({ length: 150 }, (_, i) => `const v${i} = ${i};`).join("\n")}\n`;
     const { home, repo } = makeRepo({
       "src/big.ts": body,
       "src/big.test.ts": "// test\n",
@@ -336,7 +336,7 @@ describe("risk.ts", () => {
   });
 
   test("regression 7: untracked symlinks count as 1 line without scanning target", () => {
-    const big = "export const leaked = 1;\n" + Array.from({ length: 250 }, (_, i) => `const x${i} = ${i};`).join("\n") + "\n";
+    const big = `export const leaked = 1;\n${Array.from({ length: 250 }, (_, i) => `const x${i} = ${i};`).join("\n")}\n`;
     const { home, repo } = makeRepo({
       "lib/target.ts": big,
       "lib/target.test.ts": "// test\n",

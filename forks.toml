@@ -65,3 +65,31 @@ upstream_path = "plugins/pstack/skills/ketchup-video/"
 commit = "8c69e65aa1201df040c265fce32e8c39ae4be9e2"
 edits = "Replaced the /ketchup chat-window framing and reply with a hand-off (short context note, then a worker on roles.worker), before/after inputs, and output to .jjx/videos/<slug>.mp4. Slides, Subtitles, and Render keep the upstream wording except: 'the chat's prose' -> 'the summary's prose'; added before-mode lines; 'Neither note goes in the reply' -> 'in the video'; dropped 'or in the text under them' and 'Set it small, but readable when the video plays at chat size'; the strip, render, and check sentences now name render.ts and check.ts, which do the mechanics."
 why = "Content rules for all three visualize-this-shi skills, rendered and checked by jjx's own Bun renderer (skills/jjx/scripts/video/) instead of one the agent improvises."
+
+[[fork]]
+local = "skills/map-this/"
+upstream_repo = "https://github.com/mattpocock/skills"
+upstream_path = "skills/engineering/wayfinder/SKILL.md"
+commit = "7739eaed7f8f3915437a8def198a6d0d7206dbc7"
+tree = "25da74eadc3e388b2f2a2cc716f3d44b2fb9dfe0"
+edits = "Map and tickets move from the issue tracker to files in trackers.agent_dir; claim, frontier and close become ticket status; type replaces the wayfinder: labels; research branch push dropped; adds Publish the map (leaves with L:<n> and playbook:<name> labels, ask first, native GitHub sub-issues or Linear)."
+why = "Wayfinder for work too big for L3: decision tickets stay in the agent tracker and only the actionable map goes to the human tracker."
+
+# skills/jjx/templates/review.md is built from two upstream skills, so it has two entries.
+# Both licenses are in skills/jjx/templates/LICENSE.
+[[fork]]
+local = "skills/jjx/templates/review.md"
+upstream_repo = "https://github.com/michael-denyer/pstack-claude"
+upstream_path = "plugins/pstack/skills/thermo-nuclear-review/SKILL.md"
+commit = "8c69e65aa1201df040c265fce32e8c39ae4be9e2"
+edits = "Dropped the 'You are a security expert' persona line and the checked-out-branch framing; 'Audit this branch' -> 'Audit this PR'; 'PR/MR' -> 'PR' and 'gh/glab cli' -> 'the PR tools or the gh cli'; dropped 'and there is a PR for this branch'; regrouped as Scope, Correctness (the guideline sections), PR discussion, and Critical rules; PR discussion adds 'Skip comments that start with `PR #<n> · models:`.' so reviewers never see an earlier posted review-pr review; added the output shape."
+why = "Correctness section of the bundled default review-pr methodology."
+
+[[fork]]
+local = "skills/jjx/templates/review.md"
+upstream_repo = "https://github.com/mattpocock/skills"
+upstream_path = "skills/engineering/code-review/SKILL.md"
+commit = "7739eaed7f8f3915437a8def198a6d0d7206dbc7"
+tree = "a8ef561571acbb611de8ff19ba6da75b197c63a8"
+edits = "Standards and Spec briefs and the smell baseline kept word for word ('the Standards axis' -> 'Standards'); sub-agent framing, the fixed-point and spec-source steps, and 'Why two axes' dropped (review-pr does them); the closing summary says 'section' for 'axis'; the missing-spec line now reads 'If there is no spec, write \"no spec available\" and move on.'; the two axes plus Correctness share one output shape."
+why = "Standards and Spec sections of the bundled default review-pr methodology."

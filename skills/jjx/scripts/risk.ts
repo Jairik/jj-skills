@@ -94,7 +94,7 @@ async function diffChanges(root: string, base: string): Promise<Change> {
     if (diffTouchesExport(git(root, ["--literal-pathspecs", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", "-M", base, "--", ...paths]))) exportsChanged.add(target);
   }
   for (const f of untracked) {
-    let st;
+    let st: ReturnType<typeof lstatSync>;
     try { st = lstatSync(join(root, f)); } catch { continue; }
     if (st.isSymbolicLink()) { changedLines += 1; continue; } // don't follow or scan symlink targets
     if (!st.isFile()) continue;
