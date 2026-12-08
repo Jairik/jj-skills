@@ -294,6 +294,7 @@ Defaults: Opus (planner/orchestrator/reviewer, high), Sonnet (worker), Haiku (ex
 
 T3 facts (from `orchestrator_capabilities`): T3 can delegate across providers. Each provider names its effort option differently: Claude `effort`, Codex `reasoningEffort`, OpenCode `variant`, Antigravity `thought_level`. So jjx stores `provider/model@effort` and maps the effort key per provider.
 `provider/model` matches T3's composer syntax (`model:codex/gpt-6.2-sol`). `setup-jjx` accepts a pasted `model:` reference and strips the prefix.
+Any role may be `inherit`: the agent starts on the current thread's own model and effort.
 
 ### Global vs repo config (confirmed)
 

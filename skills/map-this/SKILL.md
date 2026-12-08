@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 From the repo root, run `bun <jjx>/scripts/config.ts` for `trackers.human`, `trackers.agent_dir`, and `roles`. On exit 2, tell the user to run `/setup-jjx` and stop.
 
-A loose idea has arrived, too big for L3, and wrapped in fog: the way from here to the **destination** isn't visible yet. Wayfinding is about finding that way, not charging at the destination. This skill charts the way as a **shared map** in the agent tracker, works its **decision tickets** (questions whose resolution is a decision, not slices of a build to execute) one at a time until the route is clear, then publishes the actionable part to the human tracker.
+A loose idea has arrived, too big for L3, and wrapped in fog: the way from here to the **destination** isn't visible yet. Wayfinding is about finding that way, not charging at the destination. This skill charts the way as a **shared map** in the agent tracker, works its **decision tickets** (questions whose resolution is a decision, not slices of a build to execute) one at a time until the route is clear.
 
 The destination varies per effort, and naming it is the first act of charting: it shapes every ticket. It might be a spec to hand off and iterate on, a decision to lock before planning starts, or a change made in place like a data-structure migration. The map is domain-agnostic: engineering work, course content, whatever fits the shape.
 
@@ -22,7 +22,7 @@ Every map and ticket has a **name**: its title. In everything the human reads (n
 
 ## The Map
 
-The map is a single file, `<trackers.agent_dir>/<slug>/map.md` in the primary checkout, the canonical artifact. Its tickets are the files beside it. Grilling, prototype, and research tickets stay in the agent tracker; only the final actionable map reaches the human tracker (see [Publish the map](#publish-the-map)).
+The map is a single file, `<trackers.agent_dir>/<slug>/map.md` in the primary checkout, the canonical artifact. Its tickets are the files beside it.
 
 The map is an **index**, not a store. It lists the decisions made and points at the tickets that hold their detail; a decision lives in exactly one place, its ticket, so the map never restates it, only gists it and links.
 

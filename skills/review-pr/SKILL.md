@@ -6,9 +6,9 @@ disable-model-invocation: true
 
 `<jjx>` is the absolute path of the sibling `jjx` skill directory. Run its scripts with the target repo root as the working directory. If `<jjx>/scripts/config.ts` or `<jjx>/templates/review.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
 
-Usage: `--pr <n> [--models a,b]`. `--pr` is `123`, `#123`, or a PR URL; ask for it if it's missing. `--models` is a comma-separated list of `provider/model@effort`; trim each entry. If one isn't `provider/model@effort`, say so and stop before any reviewer starts.
+Usage: `--pr <n> [--models a,b]`. `--pr` is `123`, `#123`, or a PR URL; ask for it if it's missing. `--models` is a comma-separated list of `provider/model@effort` or `inherit`; trim each entry. If one is neither, say so and stop before any reviewer starts.
 
-Each model reviews on its own, then this thread merges the findings. It reviews nothing itself. In T3, read the PR with the `pull_request_*` tools; elsewhere use `gh`.
+Each model reviews on its own, then this thread merges the findings. In T3, read the PR with the `pull_request_*` tools; elsewhere use `gh`.
 
 ## 1. Pin the inputs
 

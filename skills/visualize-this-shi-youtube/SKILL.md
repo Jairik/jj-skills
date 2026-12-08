@@ -1,6 +1,6 @@
 ---
 name: visualize-this-shi-youtube
-description: Make a short narrated, captioned YouTube-explainer-style video of a change, with motion and screenshots, before (from a plan or brief) or after (from the diff and closing summary). Experimental.
+description: Make a short narrated, captioned YouTube-explainer-style video of a change, with motion and screenshots, before (from a plan or brief) or after (from the diff and closing summary). Experimental. Use for /visualize-this-shi-youtube.
 disable-model-invocation: true
 ---
 

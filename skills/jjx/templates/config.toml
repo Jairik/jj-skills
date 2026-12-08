@@ -1,4 +1,4 @@
-[roles]          # provider/model@effort: a T3 composer reference without "model:"; provider is the T3 provider id (claudeAgent, codex, opencode, antigravity)
+[roles]          # provider/model@effort: a T3 composer reference without "model:"; provider is the T3 provider id (claudeAgent, codex, opencode, antigravity). Any role may be "inherit": the agent starts on the current thread's own model and effort
 planner = "claudeAgent/claude-opus-5-5@high"
 orchestrator = "claudeAgent/claude-opus-5-5@high"
 reviewer = "claudeAgent/claude-opus-5-5@high"   # one model, or a list: every listed reviewer runs

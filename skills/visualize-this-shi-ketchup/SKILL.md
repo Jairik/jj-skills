@@ -1,10 +1,10 @@
 ---
 name: visualize-this-shi-ketchup
-description: Make a short silent video of subtitled slides that explains a change, before (from a plan or brief) or after (from the diff and closing summary). Experimental.
+description: Make a short silent video of subtitled slides that explains a change, before (from a plan or brief) or after (from the diff and closing summary). Experimental. Use for /visualize-this-shi-ketchup.
 disable-model-invocation: true
 ---
 
-`<jjx>` is the absolute path of the sibling `jjx` skill directory. If `<jjx>/scripts/config.ts`, `<jjx>/scripts/video/render.ts`, `<jjx>/scripts/video/check.ts`, or `<jjx>/scripts/video/SCENE.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
+`<jjx>` is the absolute path of the sibling `jjx` skill directory. If `<jjx>/scripts/config.ts`, `<jjx>/scripts/video/render.ts`, `<jjx>/scripts/video/check.ts`, `<jjx>/scripts/video/doctor.ts`, or `<jjx>/scripts/video/SCENE.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
 
 Argument: `before` (input: a plan or `.jjx/briefs/<slug>.md`) or `after` (input: the diff and the closing summary).
 
@@ -12,7 +12,7 @@ Argument: `before` (input: a plan or `.jjx/briefs/<slug>.md`) or `after` (input:
 
 1. Write a short context note to `.jjx/videos/<slug>/context.md` in the primary checkout: the argument, and as absolute paths `<jjx>`, the worktree the work is in, and the input (the plan or brief, or the diff base). Point to files; don't paste them. A closing summary that lives only in chat, as L0 and L1 summaries do, goes in the note in full.
 2. Run `bun <jjx>/scripts/config.ts` for `roles.worker`. On exit 2, follow the sibling `setup-jjx` skill first, then resume.
-3. Spawn one worker subagent on `roles.worker`: "Follow `<absolute path of the invoked skill's SKILL.md>` from `## Make the video`. Context note: `<absolute path of the note>`." Where subagents aren't available, do it inline.
+3. Spawn one worker subagent on `roles.worker`, with the Models mapping in `<jjx>/SKILL.md`: "Follow `<absolute path of the invoked skill's SKILL.md>` from `## Make the video`. Context note: `<absolute path of the note>`." Where subagents aren't available, do it inline.
 4. Wait for the worker's video path and check line. Reply with the embedded video (`.jjx/videos/<slug>.mp4`) and the check's last line. If the render fails, say so in one line.
 
 ## Make the video

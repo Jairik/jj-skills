@@ -1,6 +1,6 @@
 ---
 name: break-this-shi
-description: Split a plan, spec, or conversation into best-guess tracer-bullet tickets in the jjx agent tracker without grilling.
+description: Split a plan, spec, or conversation into best-guess tracer-bullet tickets in the jjx agent tracker without grilling. Use for /break-this-shi.
 disable-model-invocation: true
 ---
 

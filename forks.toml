@@ -46,7 +46,7 @@ local = "skills/create-formal-verification-skill/"
 upstream_repo = "https://github.com/michael-denyer/pstack-claude"
 upstream_path = "plugins/pstack/skills/create-formal-verification-skill/"
 commit = "8c69e65aa1201df040c265fce32e8c39ae4be9e2"
-edits = "Added a fallback note to resolve ../poteto-mode/ sibling links via the installed poteto-mode skill (SKILL.md line 8); replaced .claude/skills/<area>/SKILL.md with .agents/skills/<area>/SKILL.md and added a symlink note for Claude Code (SKILL.md line 44)."
+edits = "Added a fallback note to resolve ../poteto-mode/ and ../statechart/ sibling links via the installed skill of that name (SKILL.md line 8); replaced .claude/skills/<area>/SKILL.md with .agents/skills/<area>/SKILL.md and added a symlink note for Claude Code (SKILL.md line 44)."
 why = "Stores generated project formal-verification skills under .agents/skills/ while keeping Claude Code discovery via symlink."
 
 [[fork]]
