@@ -38,6 +38,7 @@ export interface Ticket {
   status: string;
   blockedBy: string[];
   humanIssue?: string;
+  checks?: string[]; // the `checks:` lines, as written
   updated: Date; // last change: file mtime, or the issue's updatedAt
   where: string; // file path, or the issue title
 }
@@ -130,6 +131,7 @@ export function parseTicket(text: string, where: string, updated: Date): Ticket 
     status,
     blockedBy,
     humanIssue: scalar(fields.get("human_issue") ?? "") || undefined,
+    checks: list(fields.get("checks") ?? "", blocks.get("checks") ?? []) ?? [],
     updated,
     where,
   };
