@@ -29,7 +29,7 @@ Confirmed: suite name **`jjx`**. The entry skill shares the name (`/jjx <task>`)
 - L0–L1 continue inline. L2–L3 write the brief and hand off to a new T3 thread (fallback: print brief + one-line command).
 - Reads only the playbook **index** (one `when:` line each), never every body.
 - If the task is bigger than L3, recommends `map-this`.
-- Level pick: L0–L1 announce one line (`→ L1 · bug-fix · reason`) and continue; L2–L3 wait for the user.
+- Level pick: L0–L1 announce one line (`→ L1 · bug-fix · reason`) and continue; L2–L3 go straight to grilling, whose first round confirms the level.
 - If no config exists for the repo, runs `setup-jjx` first.
 
 `classify` (confirmed, separate skill): only classifies (level + playbook + reason), then asks whether to continue with `/jjx`.
@@ -77,7 +77,7 @@ User or model can always add a review on top.
 Any `guess` that would change the plan → wait for approval. Otherwise print and continue.
 
 ### L2
-Grill → shared-understanding doc → tickets (L2's own step; may call `break-this-shi` internally) → user approves (shared state + tickets + model plan) → new orchestrator session.
+Grill → shared-understanding doc → tickets (L2's own step; may call `break-this-shi` internally) → user approves one plan (`templates/plan.md`: tickets table and flow from `scripts/plan.ts`, models table last) → new orchestrator session.
 - The planning agent declares orchestrator/worker/reviewer model + effort and a playbook label per ticket.
 - One worker per ticket, one frontier reviewer at the end. Verification model below.
 

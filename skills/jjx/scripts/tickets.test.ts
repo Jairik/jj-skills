@@ -77,6 +77,7 @@ describe("parseTicket", () => {
       status: "ready",
       blockedBy: [],
       humanIssue: undefined,
+      checks: ["manual", "`bun test → pass`"],
       updated: NOW,
       where: "/x/T-01.md",
     });

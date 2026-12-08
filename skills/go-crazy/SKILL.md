@@ -4,7 +4,7 @@ description: Run a task autonomously to done with no human checks, in a worktree
 disable-model-invocation: true
 ---
 
-`<jjx>` is the absolute path of the sibling `jjx` skill directory. Run its scripts with the target repo root as the working directory. If `<jjx>/scripts/config.ts`, `<jjx>/scripts/risk.ts`, `<jjx>/SKILL.md`, `<jjx>/orchestrate.md`, `<jjx>/playbooks/INDEX.md`, `<jjx>/templates/ticket.md`, `<jjx>/templates/summary.md`, or `<jjx>/templates/report.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
+`<jjx>` is the absolute path of the sibling `jjx` skill directory. Run its scripts with the target repo root as the working directory. If `<jjx>/scripts/config.ts`, `<jjx>/scripts/risk.ts`, `<jjx>/SKILL.md`, `<jjx>/orchestrate.md`, `<jjx>/playbooks/INDEX.md`, `<jjx>/scripts/plan.ts`, `<jjx>/templates/ticket.md`, `<jjx>/templates/plan.md`, `<jjx>/templates/summary.md`, or `<jjx>/templates/report.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
 
 **You own the exit condition. Define done, then drive to it without stopping.** Done is every ticket `done`, `stuck`, or `skipped`. Do not park reversible work for the human or use `AskUserQuestion`. There is no token budget.
 
@@ -12,16 +12,16 @@ disable-model-invocation: true
 
 1. Run `bun <jjx>/scripts/config.ts`. On exit 2, follow the sibling `setup-jjx` skill first, then resume.
 2. Work in a new git worktree on branch `jjx/<slug>` unless one is specified. If the specified worktree has uncommitted changes, start a new worktree from its HEAD instead and say so in the report. Note the starting commit.
-3. Follow `## 1. Classify` in `<jjx>/SKILL.md`, but don't wait for the user at L2–L3. A task that picks below L2 runs at L2: that is the floor. When it applies, announce `→ L2` and name the picked level in the reason.
+3. Follow `## 1. Classify` in `<jjx>/SKILL.md`. A task that picks below L2 runs at L2: that is the floor. When it applies, announce `→ L2` and name the picked level in the reason.
 
 ## 2. Plan
 
 Follow steps 1–3 of `### L2–L3` in `<jjx>/SKILL.md`, with these changes:
 
-- In step 1, replace "Call the `grilling` skill, at depth `levels.<N>.grill`" with: ask the user nothing. Answer each question that depth would ask from the code; where the code can't answer, pick the answer and tag it `guess`.
+- In step 1, skip its two sentences about the level, and replace "Call the `grilling` skill, at depth `levels.<N>.grill`" with: ask the user nothing. Answer each question that depth would ask from the code; where the code can't answer, pick the answer and tag it `guess`.
 - In step 2, write `Finish` as: commit on `jjx/<slug>`; push only as **Irreversible actions** says.
 
-Skip step 4 ("Get approval") and step 5 ("Hand off"). Print the shared understanding, the tickets, and the model plan (at L3, the agent count first), then carry on in this thread.
+Skip step 4 ("Get approval") and step 5 ("Hand off"). Print `<jjx>/templates/plan.md`, filled in as step 4 says but without its closing line, then carry on in this thread.
 
 ## 3. Run
 

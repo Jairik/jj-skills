@@ -4,7 +4,7 @@ description: Pick a level (L0-L3) and playbook for a task, run small tasks inlin
 disable-model-invocation: true
 ---
 
-`<jjx>` is this skill's base directory, as an absolute path. Run its scripts with the target repo root as the working directory. If `<jjx>/scripts/config.ts`, `<jjx>/scripts/risk.ts`, `<jjx>/scripts/check-playbooks.mjs`, `<jjx>/playbooks/INDEX.md`, `<jjx>/templates/config.toml`, `<jjx>/templates/ticket.md`, `<jjx>/templates/summary.md`, or `<jjx>/orchestrate.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
+`<jjx>` is this skill's base directory, as an absolute path. Run its scripts with the target repo root as the working directory. If `<jjx>/scripts/config.ts`, `<jjx>/scripts/risk.ts`, `<jjx>/scripts/check-playbooks.mjs`, `<jjx>/scripts/plan.ts`, `<jjx>/playbooks/INDEX.md`, `<jjx>/templates/config.toml`, `<jjx>/templates/ticket.md`, `<jjx>/templates/plan.md`, `<jjx>/templates/summary.md`, or `<jjx>/orchestrate.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
 
 ## 1. Classify
 
@@ -27,7 +27,7 @@ Bundled playbooks link to pstack's `poteto-mode`; resolve those links (`../SKILL
 
 Print every assumption. Tag it `stated` if the user said it, `code` if the repo shows it (cite `path:line`), or `guess` otherwise.
 
-Announce `→ L<N> · <playbook> · <one-line reason>`. L0–L1 continue; L2–L3 wait for the user.
+Announce `→ L<N> · <playbook> · <one-line reason>`. L0–L1 continue. L2–L3 go straight to grilling, which confirms the level.
 
 ## 2. Run
 
@@ -49,19 +49,19 @@ Announce `→ L<N> · <playbook> · <one-line reason>`. L0–L1 continue; L2–L
 ### L2–L3
 This thread plans and hands off. It writes no code. Read the level's presets from `bun <jjx>/scripts/config.ts --level <N>`.
 
-1. **Grill.** Call the `grilling` skill, at depth `levels.<N>.grill`: `adaptive` asks only what the code can't answer, `thorough` walks the whole design tree. If the task turns out far bigger than expected, stop and recommend `/map-this`. At L3, when the task asserts something about existing code, run `blast-radius` before designing against it.
+1. **Grill.** Put the announced level in the first round of questions, for the user to confirm or change; skip it when the user chose the level. If they move it to L0–L1, switch to that flow. Call the `grilling` skill, at depth `levels.<N>.grill`: `adaptive` asks only what the code can't answer, `thorough` walks the whole design tree. If the task turns out far bigger than expected, stop and recommend `/map-this`. At L3, when the task asserts something about existing code, run `blast-radius` before designing against it.
 2. **Write the shared-understanding doc** to `.jjx/briefs/<slug>.md` in the primary checkout. Sections: Goal, Level, Models, Assumptions (tagged), Standing rules, Tickets, Verification, Open decisions, Finish. Also record the starting commit and the absolute path of `<jjx>/orchestrate.md`, which the executing thread follows. Models is a table of `provider/model@effort` (or `inherit`) for `orchestrator`, `worker`, `reviewer`, `explore`, and at L3 the independent verifier (`roles.worker`, a fresh agent that didn't write the ticket). `roles.reviewer` is one model or a list: list every one, each runs.
-3. **Write the tickets** to `trackers.agent_dir` in the primary checkout, using `<jjx>/templates/ticket.md`. Split as `break-this-shi` does (its steps 3–4), with a playbook label and at most 3 checks per ticket. Name each ticket by absolute path in the brief's Tickets table.
-4. **Get approval.** Show, in one message: the shared understanding, the tickets, and the model plan. Wait for the user.
+3. **Write the tickets** to `trackers.agent_dir` in the primary checkout, using `<jjx>/templates/ticket.md`. Split as `break-this-shi` does (its steps 3–4), with a playbook label and at most 3 checks per ticket. Run `bun <jjx>/scripts/plan.ts --level <N> <ticket path>...` (at L3, add `--arena <ids>` and `--contested` as the brief says) and fix what it reports. Paste its table, unchanged, as the brief's Tickets table.
+4. **Get approval.** Fill `<jjx>/templates/plan.md` and send it as one message, with `plan.ts`'s output pasted unchanged. Wait for the user. On a change, update the brief and tickets, rerun `plan.ts`, and send the whole plan again.
 5. **Hand off.** In T3, launch a new thread on the orchestrator model with `Read <absolute brief path>` as its first message, and return its link. Pass `workspaceStrategy: {type: "worktree", branch: "jjx/<slug>", baseRef: <starting commit>, startFromOrigin: false}` so `t3_thread_launch` creates the worktree on `jjx/<slug>` and binds the thread to it. Elsewhere, create a worktree on `jjx/<slug>`, print the brief path and a one-line command to start it.
 
 **Models.** Each role is `provider/model@effort`, or `inherit` to start the agent on this thread's own model and effort. Set the effort under the provider's own name: Claude `effort`, Codex `reasoningEffort`, OpenCode `variant`, Antigravity `thought_level`. A model from another provider than the thread's runs through `delegate_task` in T3. For `inherit`, omit the target model and options (`modelSelection`) from `delegate_task` or `t3_thread_launch` in T3, and elsewhere omit the subagent's model override. A fresh agent on `inherit` still counts as not the author.
 
 **L3 also:**
-- In the brief, mark each ticket whose feature has several valid shapes for `arena` (the Tickets table's `Arena` column: `yes` or blank), and say whether the design is contested, for `interrogate` (Verification: `Contested: yes | no`; `levels.3.interrogate` adversaries).
-- In the approval message, show the planned agent count first: workers, verifiers, reviewers, `arena` runners and its cross-judge (`levels.3.arena` runners plus one cross-judge per marked ticket, the judge from another model family than the orchestrator's), and `interrogate` adversaries. Then show the ceiling: the count plus up to three fix rounds per ticket (a fix worker and a fresh verifier each), and a fresh reviewer for each fix after final review that changes behavior. The orchestrator stays within it.
-- If the repo has no `verify` skill (`.agents/skills/verify`), suggest the sibling `create-verification-skill` skill. `run` is the fallback until then.
-- If the blast radius touches races, state machines, or parsers, offer the sibling `create-formal-verification-skill` skill. The user approves it.
+- In the brief, mark each ticket whose feature has several valid shapes for `arena` (`plan.ts --arena`, which fills the Tickets table's `Arena` column), and say whether the design is contested, for `interrogate` (Verification: `Contested: yes | no`; `levels.3.interrogate` adversaries).
+- In the plan, count every agent in the Models table's Agents column: workers, verifiers, reviewers, `arena` runners and its cross-judge (`levels.3.arena` runners plus one cross-judge per marked ticket, the judge from another model family than the orchestrator's), and `interrogate` adversaries. The **Agents** line shows the total and the ceiling: the total plus up to three fix rounds per ticket (a fix worker and a fresh verifier each), and a fresh reviewer for each fix after final review that changes behavior. The orchestrator stays within it.
+- If the repo has no `verify` skill (`.agents/skills/verify`), suggest the sibling `create-verification-skill` skill under the plan's Open decisions. `run` is the fallback until then.
+- If the blast radius touches races, state machines, or parsers, offer the sibling `create-formal-verification-skill` skill under the plan's Open decisions. It runs only if the user approves it.
 
 ## Every level
 
