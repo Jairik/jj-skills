@@ -1,0 +1,5 @@
+interface:
+  display_name: "jjx"
+  short_description: "Run small tasks inline; hand off larger ones"
+policy:
+  allow_implicit_invocation: false

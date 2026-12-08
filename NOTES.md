@@ -1,0 +1,326 @@
+# Design notes
+
+Living design doc for the suite. **Confirmed** = user agreed. **Proposed** = on the table. **Open** = undecided.
+Prior-session briefs are inspiration only.
+
+## Goals (confirmed)
+
+- **Slot in, don't reinvent.** Reuse pstack and Matt Pocock skills (and their principles and wording) wherever possible. Only strip or make small, targeted modifications. No new house rules where an upstream one exists.
+- **Built for T3 Code.** Fallbacks for Claude Code, OpenCode, Codex, Antigravity where cheap.
+- Lightweight, personal use. Trimmed copies of borrowed skills; reference upstream only where trimming isn't possible.
+- Everything configurable in one config (global `~/.config/jjx/config.toml` + optional per-repo `.jjx/config.toml`). Token-efficient.
+- Per-role models + reasoning effort. Native subagents per harness, no custom dispatch layer.
+- Context management and handoff to fresh sessions are first-class.
+- **Comments are valued.** Nothing in the suite deletes helpful comments (see Reuse map).
+
+## Cross-cutting rules (confirmed)
+
+- **Pause before anything irreversible, at every level.** Source: pstack `autonomous-run` / `principle-never-block-on-the-human` ("surface only irreversible actions…"). Reversible work never waits on the human.
+- **Closing summary at L1–L3** (scannable, ≤5 lines): goal · planned/actual verification · blast radius · side effects.
+- **Assumptions are always printed**, even when the agent continues without approval.
+- **Worktrees by default at L1+** unless one is specified. **L0 works in place** unless the user asks for a worktree.
+- **Agent tickets and the jjx config are gitignored.**
+
+## Entry: `/jjx`
+
+Confirmed: suite name **`jjx`**. The entry skill shares the name (`/jjx <task>`). User picks the level (model may push back), or `/jjx` picks.
+
+- Investigates, then outputs **level + playbook label(s) + handoff brief**.
+- L0–L1 continue inline. L2–L3 write the brief and hand off to a new T3 thread (fallback: print brief + one-line command).
+- Reads only the playbook **index** (one `when:` line each), never every body.
+- If the task is bigger than L3, recommends `map-this`.
+- Level pick: L0–L1 announce one line (`→ L1 · bug-fix · reason`) and continue; L2–L3 wait for the user.
+- If no config exists for the repo, runs `setup-jjx` first.
+
+`classify` (confirmed, separate skill): only classifies (level + playbook + reason), then asks whether to continue with `/jjx`.
+
+## Levels
+
+| | L0 | L1 | L2 | L3 |
+|---|---|---|---|---|
+| Scope | tiny tweak | one targeted change | larger / sensitive | largest / riskiest (pstack-level) |
+| Questions | discouraged | only if intent unclear | adaptive grilling | thorough grilling |
+| Before code | nothing | `in-your-own-words` check (2–3 sentences) | shared-understanding doc + tickets | same, more detail |
+| Approval | none | on-risk or low-confidence | shared state + tickets | same |
+| Session | current | current | handoff → orchestrator | same |
+| Execute | self | self (subagent optional) | 1 worker per ticket | swarm; arena optional |
+| Review | deslop post-check | trigger-based brief review | 1 frontier reviewer at end | full pstack loop; interrogate N |
+| Verify | routine checks | ≥1 behavior check (enforced) | ticket checks re-run + end-to-end smoke (enforced) | independent verifier, gate stays closed (see ladder) |
+| Closing summary | — | yes | yes | yes |
+
+### L0
+Single agent, ponytail on. Confirmed: deslop is part of L0 as a **post-check** (diff over a size threshold), not loaded up front. `/jjx` can route straight into it.
+
+### L1
+1. **Shared-understanding check** = pstack `in-your-own-words` + assumptions: "Here's what I think you want, based on these assumptions. Agree?" 2–3 sentences.
+2. Continue without waiting **unless** a risk trigger fires or an assumption that changes the plan is a guess (see Confidence rule).
+3. Implement → trigger-based review → closing summary.
+
+**Risk triggers (confirmed).** Computed by a script, not judged by the model. Evaluated twice: on the *planned* files (→ approval stop) and on the *actual* diff (→ review). A trigger that only fires post-hoc gets a review, not a retroactive approval stop.
+
+| Trigger | Default | How it's detected |
+|---|---|---|
+| Sensitive paths | migrations, auth, security, infra, CI, `.env*` | config globs |
+| Dependency change | manifests + lockfiles | globs |
+| Public surface | exported symbols / `publicApi` globs | diff of export lines, or globs |
+| Size | > 5 files or > 200 changed lines | `git diff --numstat` |
+| Deletions | any deleted file | `git diff --name-status` |
+| No nearby tests | changed source with no test file in same dir/module | path heuristic |
+
+User or model can always add a review on top.
+
+**Confidence rule (confirmed).** Model confidence isn't calibrated, so make it structural. Tag each assumption with its source:
+- `stated`: the user said it.
+- `code`: evidence in the repo (cite `path:line`).
+- `guess`: neither.
+
+Any `guess` that would change the plan → wait for approval. Otherwise print and continue.
+
+### L2
+Grill → shared-understanding doc → tickets (L2's own step; may call `break-this-shi` internally) → user approves (shared state + tickets + model plan) → new orchestrator session.
+- The planning agent declares orchestrator/worker/reviewer model + effort and a playbook label per ticket.
+- One worker per ticket, one frontier reviewer at the end. Verification model below.
+
+### L3
+L2 turned up: thorough grilling, swarm, full pstack review/verify, user-approved `interrogate` count, optional `arena`. Mostly a config preset.
+If L3 discovers the task is far bigger than expected, it stops and recommends `map-this`.
+
+## Verification ladder (confirmed)
+
+Every level reports in the closing summary's `Verified:` line. `failed` always blocks "done".
+
+| | L0 | L1 | L2 | L3 |
+|---|---|---|---|---|
+| Must run | fast repo checks if cheap (typecheck/lint) | **≥1 check that exercises the changed behavior** (targeted test, or run it via driver skill / `run`). "It compiles" doesn't count | ticket checks (worker runs, orchestrator re-runs) **+ one end-to-end smoke run** of the whole change at the end | everything in L2 **+ independent non-author verifier** per ticket, driving it like a user → `PASS` / `PASS+NOTES` / `FAIL` |
+| Who verifies | self | self | orchestrator (didn't write the code) | separate agent that didn't write the code |
+| `unable` / `not run` | allowed | allowed with a stated reason, flagged in the summary | blocks done unless the user waives it | blocks done; `BLOCKED: independent review` |
+| Extras | — | — | final non-author reviewer | `blast-radius`, `interrogate` (contested design), `arena` (several valid shapes), `benchmark-checklist` (any measured number) |
+
+L1 nuance (confirmed): skipping the behavior check is allowed only with a stated reason, flagged in the summary. It doesn't block done.
+
+### Driver skills (confirmed)
+
+| Skill | Role in jjx | When |
+|---|---|---|
+| `create-verification-skill` | generates the repo's `verify` driver skill (`.agents/skills/verify/` + feature map), committed to the repo | `setup-jjx` offers it per repo; L3 suggests it when missing |
+| `verify` (generated) | how L1–L3 "drive it like a user" | L1 optional, L2 end-to-end smoke, L3 independent verifier |
+| `run` (Claude Code built-in) | fallback driver when no `verify` exists | L1–L3 |
+| `maintain-verification-skill` | keeps `verify` + feature map honest | user-invoked periodically; suggested when a `verify` run fails on drift rather than a real bug |
+| `create-/maintain-formal-verification-skill` | model-checks races, state machines, parsers | L3 only, when the blast radius touches that kind of code; user-approved |
+
+**`.agents` over `.claude` (confirmed, user preference).** Copy `create-verification-skill`, `maintain-verification-skill`, and `create-formal-verification-skill` and make one targeted edit: `.claude/skills/verify` → `.agents/skills/verify` (5 lines total). Record in `forks.toml`.
+Confirmed: also add the symlink `.claude/skills/verify → ../../.agents/skills/verify`, the same pattern `npx skills` already uses in `~/.claude/skills`. Without it, Claude Code (T3's Claude provider) won't discover the skill, and the repo's `verify` won't replace Claude Code's built-in `/verify`.
+
+## Verification model (L2+ detail)
+
+1. **Checks are written at ticket time.** Each acceptance criterion is a runnable check (`command` + expected outcome) or `manual`.
+2. **The worker runs them** and returns output as evidence.
+3. **The orchestrator re-runs them.** Doesn't trust the worker's report.
+4. **The reviewer gets spec + diff + evidence**, never the worker's self-summary.
+5. Results: `passed` / `failed` / `not run` / `unable`.
+6. L3 adds `create-verification-skill` (repo driver), `blast-radius`, `interrogate`.
+
+**L3 vs pstack `poteto-mode` (checked 2026-12-07).** Mostly matches. Gaps, **confirmed closed**:
+- **Independent user-style verifier:** a non-author subagent drives the change through the driver skill (or `run`) and returns `PASS` / `PASS+NOTES` / `FAIL`. Re-running check commands alone isn't enough.
+- **Review gate stays closed** when no independent reviewer can run: record `BLOCKED: independent review`, never count self-review/tests/CI as the verdict.
+- **Inconclusive or wrong surface ≠ pass:** maps to our `unable`, which blocks "done".
+- **Confirmed:** L3 auto-runs `arena` when a feature has several valid shapes and `interrogate` when design is contested (as pstack). The planned agent count is shown to the user first.
+- Deliberate difference: no `no-comments` pass (comments are valued).
+- Later (shipping): pstack re-checks verdicts by `git patch-id` after rebases.
+
+**Bloat check (user's devil's advocate).** Real risk, but small if checks stay terse. Guardrails:
+- One line per check. ≤3 per ticket.
+- Repo-wide checks (`test`, `typecheck`, `lint`) are declared once in config and referenced by name, not repeated per ticket.
+- Only criteria that are genuinely checkable get a command; the rest are `manual`.
+- Watch-out: workers can overfit to the listed checks. The final reviewer reads the spec, not just the checks.
+
+## Trackers
+
+- `human`: big, actionable items. **Default GitHub Issues** (T3 has native tools); Linear optional via MCP. Only `map-this`'s final map lands here.
+- `agent`: tickets, grilling, prototypes. Markdown in `.jjx/tickets/`, **gitignored**. One file per ticket, YAML frontmatter (`id, level, playbook, status, blocked_by, human_issue, checks`); body follows Matt `to-tickets` shape plus pstack evidence/check fields.
+- Agent tickets link up to a human issue id when one exists.
+
+## Skills
+
+### Core flow
+| Skill | Does | Built from |
+|---|---|---|
+| `jjx` | pick level + playbook, run or hand off | new (thin) |
+| `classify` | classify only, then offer to continue with `/jjx` | new (tiny) |
+| `setup-jjx` | interview for config (roles/models, tracker, checks); writes gitignored config | new; ideas from pstack `setup-pstack` |
+| `break-this-shi` | **standalone, no grilling.** Agent's best-guess split into tickets (level + playbook + checks + tagged assumptions) for the user to investigate further | Matt `to-tickets` (light edit) |
+| `map-this` | wayfinder adaptation for work too big for L3 | Matt `wayfinder` |
+| `go-crazy` | **standalone, user-invoked only.** Autonomous run to done, no human checks; saves a report; never pushes unless told | pstack `autonomous-run` playbook + `show-me-your-work` |
+
+**`map-this` (confirmed):** builds higher-level tickets. Grilling, prototyping, and exploration tickets live only in the agent tracker. Only the final actionable map goes to the human tracker. Every leaf ticket carries a playbook label where one applies.
+- GitHub shape: one parent "map" issue, with one **native sub-issue** for each actionable leaf. Labels are `L:<n>` and `playbook:<name>`.
+- Grills only at the top level (goals, boundaries, split). Detailed exploration happens in agent tickets, and each leaf later runs through `/jjx` at its own level.
+
+**`go-crazy` (confirmed):** always uses a worktree. `guess` assumptions are logged in the report instead of stopping. Still pauses before irreversible actions. Commits stay local. Report saved to `.jjx/reports/<date>-<slug>.md` (confirmed) for the human to review.
+- Verification: the level `/jjx` would pick, **floor L2**; L3 tasks add the independent verifier. `failed`/`unable` go into the report instead of blocking.
+- Stops when every ticket is done or `stuck`. A ticket is `stuck` after 3 fix attempts. Dependents are marked `skipped (blocked by T-n)`, and independent tickets keep running. No token budget for now.
+- Report sections: 4-line summary · Mermaid ticket/status map · `guess` table · verification for each ticket · stuck/skipped with reasons · branch/worktree plus a one-line command to review the diff (shape from `show-me-your-work`).
+
+### Supporting
+| Skill | Does | Built from |
+|---|---|---|
+| `prototype-this-shi` | orchestrator writes the creative brief; N workers (default 5) build variants; standalone HTML in one viewer with a switcher | Matt `prototype` + explicit worker fan-out |
+| `visualize-this-shi-ketchup`, `-narrated`, `-youtube` (experimental; merge into `visualize-this-shi` later) | worker-made explanatory video of a change. Arg `before` (input: plan/brief) or `after` (input: diff + closing summary). Main agent writes only a short context note | pstack `ketchup-video`; ohade/narrated-explainer; our own take |
+| `braindump` | ramble (text or pasted transcript, no audio in V1) → table of every actionable item (item, suggested level, 1-line prompt) → user picks → each pick launches a new T3 thread whose first message is `/jjx <refined prompt>`. Non-actionable notes go in a collapsed "parked" list. Outside T3: print the prompts | new |
+| `explain-this` (was `handoff-t3code`) | during grilling, spawn an interactive child thread to explain one question: visuals, labelled trade-offs, definitions. When done, the child sends a ≤5-line decision note back to the parent (`t3_thread_send`) | new; T3 child thread, falls back to inline subagent elsewhere; default agent = worker model |
+| `look-for-stale-tickets` | report stale or closable tickets. Stale = no change in 14 days, or the linked human issue is closed. Only reports; closing asks first | new (tiny) |
+| `get-next-ticket` | next = `status: ready`, every `blocked_by` item done, lowest id wins. Shows the ticket, then asks "start with `/jjx`?" and uses the stored level, with no reclassification | new (tiny) |
+
+Tracker skills default to the agent tracker (`.jjx/tickets/`); `--human` switches to GitHub.
+| `review-pr` | review PR #N with chosen models and a per-repo methodology template | pstack `thermo-nuclear-review` + Matt `code-review` (standards + spec) |
+
+**`review-pr` (confirmed):** `--pr 123 --models a,b`. Config key `review.template` points to a standards/methodology file (repo overrides global); bundled default used if unset. Output always saved to `.jjx/reviews/pr-<n>.md`; posting to GitHub asks first (irreversible rule).
+
+### Reused as-is or near as-is
+- **Understanding:** `in-your-own-words`, `sharpen`, `how`, `grilling`.
+- **Writing:** `technical-writing`, `no-prose`.
+- **Quality:** `deslop`, `thermo-nuclear-review`, `thermo-nuclear-code-quality-review`, Matt `code-review`, ponytail.
+- **Verification:** `blast-radius`, `create-verification-skill`, `maintain-verification-skill`, `interrogate`, `benchmark-checklist`.
+- **Principles:** pstack principle skills by reference (`prove-it-works`, `never-block-on-the-human`, `subtract-before-you-add`…), plus Matt's where they overlap.
+
+**Comment-safety edits:**
+- `deslop`: drop the "extra comments" bullet (pstack `deslop/SKILL.md:12`). Only remove comments that are wrong or merely restate the code.
+- Exclude pstack `no-comments` / `comment-sicko`.
+
+## Playbooks
+
+Confirmed: all 22 pstack playbooks, used as ticket labels.
+Proposed split:
+- L0 deslop post-check threshold: **40 changed lines** (configurable).
+- **Task** (ticket labels): investigation, bug-fix, perf-issue, hillclimb, runtime-forensics, trace-forensics, feature, refactoring, prototype, visual-parity, authoring-a-skill, eval.
+- **Lifecycle** (orchestrator only): babysit, shipping, autonomous-run, autopilot-full, autopilot-stack, session-pickup, pause-safely, multi-phase-plan, worktree-cleanup, opening-a-pr.
+- Keep pstack's `extends:`/`when:` override mechanism for per-repo playbooks.
+
+## Packaging & reuse (confirmed)
+
+- **Copy rule:** prefer upstream (installed, called by name). Copy anything we edit at all, even minimally.
+- **Playbooks:** all 22 copied into jjx, credited; script-generated `when:` index; keep `extends:` overrides.
+- **Distribution:** `npx skills add <owner>/jjx`. It pulls straight from GitHub; no registry or build step. Each `skills/<name>/SKILL.md` folder installs as its own skill.
+- **Shared files** (playbooks, scripts, config reader) live in the `jjx` skill folder; siblings use `../jjx/…`. Install with `--skill '*'`; `jjx` checks the files exist and says if they're missing.
+- **Attributions stay out of agent context:** a `LICENSE` in each copied skill folder (never linked from SKILL.md), root `NOTICE.md`, root `forks.toml` (upstream commit + why we forked).
+- **Invocation:** every jjx skill is **user-invoked only** for now (`disable-model-invocation: true` + `agents/openai.yaml` `allow_implicit_invocation: false`). Revisit after experimenting.
+- **Scripts:** Bun only (native TOML parsing via `Bun.TOML.parse`, runs TS directly). Bun becomes a prerequisite. Go/Rust rejected: per-call script time is negligible next to model time, and compiled binaries complicate `npx skills` distribution.
+- **Borrowed pstack scripts:** `check-playbooks.mjs`, `worktree-audit.mjs`, `show-me-your-work/log.sh`. Revisit `resume.mjs` for handoff. Skip `watch-pr` (T3 native) and the SessionStart hook (context cost).
+- **`.jjx/` is added to the repo's `.gitignore`** by `setup-jjx`.
+
+## Build order (confirmed)
+
+**MVP:** `setup-jjx` → `jjx` (L0–L1) → `classify` → `break-this-shi` → catalog + `NOTICE.md` + `forks.toml`.
+**Later-skills grilling: done (2026-12-07).** After the MVP check: the batch of three video skills.
+
+**MVP check:** `skeall` audit on each SKILL.md → ~3 real tasks per level (L0, L1) in a real repo → log issues here → fix before building more.
+
+**Later:** L2/L3 handoff + orchestration, `go-crazy`, `map-this`, `prototype-this-shi`, `review-pr`, `explain-this`, tracker skills.
+
+## Repo layout (confirmed)
+
+```
+skills/<name>/SKILL.md
+skills/jjx/{playbooks,scripts,templates}/   # shared; templates = ticket, summary, report, review
+PREREQUISITES.md  NOTICE.md  forks.toml  NOTES.md
+```
+
+## Output style (confirmed, goes in core `jjx`)
+
+Prefer Mermaid diagrams, tables, and visuals over walls of text. Concise, plain words, minimal jargon, without dropping any of the point. **User-facing output only**; agent-to-agent messages (worker evidence, reviewer input) stay terse and structured.
+
+**Closing summary (L1–L3):**
+```
+Goal:         <one line>
+Verified:     <check> passed · <check> not run (why)
+Blast radius: <files/modules/callers touched>
+Side effects: <none | list>
+```
+L2/L3 also append it to the shared-understanding doc.
+
+## Prerequisite catalog (confirmed idea)
+
+`PREREQUISITES.md` becomes an install catalog: every skill jjx *calls* (not ones it copies) with its source and an `npx skills` command. Adapted skills are attributed in a credits section instead.
+
+Verified sources (from `~/.local/state/skills/.skill-lock.json`, pstack-claude README):
+
+| Source | Install |
+|---|---|
+| mattpocock/skills | `npx skills add mattpocock/skills -s <name> -g` |
+| dietrichgebert/ponytail | `npx skills add dietrichgebert/ponytail -g` |
+| michael-denyer/pstack-claude (port of poteto's pstack, cursor/plugins) | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s <name> -g` (skills only, no routing hook; untested), or the Claude plugin: `/plugin marketplace add michael-denyer/pstack-claude` |
+
+Flags: `-a '*'` targets every agent; `owner/repo@skill` is shorthand for `-s`.
+
+## Visual explainers (research, 2026-12-07)
+
+| | pstack `ketchup-video` | ohade/narrated-explainer | Aaryan1524/Visualize |
+|---|---|---|---|
+| Output | silent mp4, subtitles, ≤10 slides | offline HTML + TTS; mp4/GIF export | interactive 3D/2D HTML sim (not video) |
+| Narration | no | local Kokoro TTS | local Kokoro TTS |
+| Deps | none named (agent improvises renderer) | Python 3.12/uv, Chromium, ffmpeg, eSpeak; ~1 GB models | Node 24, Three.js, headless Chrome |
+| Agent writes | slide text | `story.json` + `scene.js` animation code | sim model + 60–140 line scene |
+| Worker fit | moderate (no renderer) | moderate (CLI checks/snapshots help) | poor (heavy, multi-reviewer) |
+| License | MIT | MIT (some GPL/LGPL deps) | MIT |
+
+**Video decisions (confirmed):** build **all three now**, as their own batch after the MVP check; the user gives feedback from real use. Output: `.jjx/videos/<slug>.mp4`. Deps (Kokoro, ffmpeg, Chromium) are listed in PREREQUISITES.md and checked by `setup-jjx`. `-youtube` screenshots: `after` drives the app through `verify` (fallback `run`), else styled code/diff snippets; `before` uses Mermaid diagrams and prototype HTML as stills.
+
+**Our take (`-youtube`, replaces Visualize):** narrated video with captions, using animations and screenshots where possible, YouTube-explainer style (reference: roundshealth.org homepage). Needn't be polished. Local narration model (Kokoro, as both other tools use). Visualize kept only as a reference for QA gates.
+
+Take-away: ketchup-video's slide rules as content spec; narrated-explainer's CLI as renderer or its check/snapshot pattern; Visualize mostly as a reference for QA gates. Repos read at README level only.
+
+## L2 handoff (confirmed)
+
+Planning thread writes `.jjx/briefs/<slug>.md` (shared understanding + ticket ids + model plan) → creates worktree → launches a T3 thread on the orchestrator model in it, first message "read the brief" → replies with the thread link. Outside T3: print brief path + one-line command.
+
+## Prototype output (confirmed)
+
+Workers write `.jjx/prototypes/<slug>/v1..vN.html`; orchestrator builds `index.html` switcher (tabs + keys). T3: `html_render`; else print path.
+
+## Models (confirmed)
+
+Defaults: Opus (planner/orchestrator/reviewer, high), Sonnet (worker), Haiku (explore/trivial). If a repo has no config, the user is asked to configure via `setup-jjx`.
+
+T3 facts (from `orchestrator_capabilities`): T3 can delegate across providers. Each provider names its effort option differently: Claude `effort`, Codex `reasoningEffort`, OpenCode `variant`, Antigravity `thought_level`. So jjx stores `provider/model@effort` and maps the effort key per provider.
+`provider/model` matches T3's composer syntax (`model:codex/gpt-6.2-sol`). `setup-jjx` accepts a pasted `model:` reference and strips the prefix.
+
+### Global vs repo config (confirmed)
+
+| Setting | Global `~/.config/jjx/config.toml` | Repo `.jjx/config.toml` |
+|---|---|---|
+| Role models + effort | ✓ default | override |
+| Level presets (approval, review, counts) | ✓ | override |
+| Human tracker type + project | | ✓ |
+| Check commands (`test`, `typecheck`, `lint`) | | ✓ (suggested from manifests) |
+| Risk globs / thresholds | ✓ defaults | additions |
+| Review-PR template | ✓ default | override |
+| Extra playbooks dir | fixed: `~/.config/jjx/playbooks` | fixed: `.jjx/playbooks` (primary checkout) |
+| Prototype worker count | ✓ | override |
+
+`setup-jjx` shows which file each value came from.
+
+## Config sketch (proposed; real file will be TOML)
+
+```jsonc
+{
+  "roles": { "planner": "…@high", "orchestrator": "…@high", "worker": "…", "reviewer": "…@high" },
+  "levels": { "0": {…}, "1": { "approve": "on-risk" }, "2": {…}, "3": {…} },
+  "risk": { "globs": ["**/migrations/**", "**/auth/**"], "maxFiles": 5 },
+  "checks": { "test": "pnpm test", "typecheck": "pnpm tsc --noEmit" },
+  "worktree": "default",
+  "trackers": { "human": { "type": "linear" }, "agent": { "type": "markdown", "dir": ".jjx/tickets" } },
+  "prototype": { "workers": 5 },
+  "review": { "template": ".jjx/review.md" }
+}
+```
+
+A script resolves the config for the chosen level and prints only that slice.
+
+## Open
+
+
+## Decided since last pass
+
+- Suite name: **`jjx`** (avoids Jujutsu's `jj`/`.jj/`). Entry skill = `/jjx`.
+- Config format: **TOML**.
+- Risk-trigger table above: **confirmed** as defaults.

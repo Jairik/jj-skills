@@ -1,0 +1,5 @@
+interface:
+  display_name: "Classify"
+  short_description: "Classify a task by jjx level and playbook"
+policy:
+  allow_implicit_invocation: false

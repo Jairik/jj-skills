@@ -1,0 +1,5 @@
+interface:
+  display_name: "Break This Shi"
+  short_description: "Best-guess tracer-bullet tickets without grilling"
+policy:
+  allow_implicit_invocation: false

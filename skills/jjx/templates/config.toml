@@ -1,0 +1,34 @@
+[roles]          # provider/model@effort (T3 composer syntax without "model:")
+planner = "claude/claude-opus-5-5@high"
+orchestrator = "claude/claude-opus-5-5@high"
+reviewer = "claude/claude-opus-5-5@high"
+worker = "claude/claude-sonnet-5-5@high"
+explore = "claude/claude-haiku-5-5@medium"
+
+[levels.0]
+deslop_lines = 40
+[levels.1]
+approve = "on-risk"
+
+[checks]         # repo-wide named checks, referenced by name from tickets
+test = ""
+typecheck = ""
+lint = ""
+
+[risk]
+sensitive = ["**/migrations/**", "**/auth/**", "**/security/**", "infra/**", ".github/**", "**/.env*"]
+dependency = ["package.json", "*.lock", "bun.lockb", "pnpm-lock.yaml", "package-lock.json", "Cargo.toml", "go.mod", "go.sum", "pyproject.toml", "requirements*.txt"]
+public_api = []
+max_files = 5
+max_lines = 200
+
+[trackers]
+human = "github"           # github | linear
+agent_dir = ".jjx/tickets"
+
+[prototype]
+workers = 5
+
+[review]
+template = ""              # empty = bundled default
+

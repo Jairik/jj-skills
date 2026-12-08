@@ -1,0 +1,59 @@
+# Upstream provenance and edits for every copied or adapted file/folder in jjx.
+# Patterned after pstack-claude tools/forks.json.
+
+[[fork]]
+local = "skills/jjx/playbooks/"
+upstream_repo = "https://github.com/michael-denyer/pstack-claude"
+upstream_path = "plugins/pstack/skills/poteto-mode/playbooks/"
+commit = "8c69e65aa1201df040c265fce32e8c39ae4be9e2"
+edits = "none"
+why = "All 22 playbooks bundled verbatim so jjx can index them and label tickets without requiring the full poteto-mode plugin."
+
+[[fork]]
+local = "skills/jjx/scripts/check-playbooks.mjs"
+upstream_repo = "https://github.com/michael-denyer/pstack-claude"
+upstream_path = "plugins/pstack/skills/poteto-mode/scripts/check-playbooks.mjs"
+commit = "8c69e65aa1201df040c265fce32e8c39ae4be9e2"
+edits = "Adjusted override playbook directories from .agents/playbooks to .jjx/playbooks (repo) and ~/.config/jjx/playbooks (home), replaced the atHome guard with unconditional checks on both paths (deduped if identical), and updated the success message."
+why = "Validates per-repo and user extends:/when: playbook overrides against jjx's bundled playbooks."
+
+[[fork]]
+local = "skills/deslop/"
+upstream_repo = "https://github.com/michael-denyer/pstack-claude"
+upstream_path = "plugins/pstack/skills/deslop/"
+commit = "8c69e65aa1201df040c265fce32e8c39ae4be9e2"
+edits = "Removed the 'Extra comments that are unnecessary or inconsistent with local style' bullet (SKILL.md line 12)."
+why = "jjx values helpful code comments and never deletes them automatically."
+
+[[fork]]
+local = "skills/create-verification-skill/"
+upstream_repo = "https://github.com/michael-denyer/pstack-claude"
+upstream_path = "plugins/pstack/skills/create-verification-skill/"
+commit = "8c69e65aa1201df040c265fce32e8c39ae4be9e2"
+edits = "Added a fallback note to resolve ../poteto-mode/ sibling links via the installed poteto-mode skill (SKILL.md line 8); replaced .claude/skills/verify with .agents/skills/verify (SKILL.md lines 20, 36, 49) and added an instruction to create the symlink .claude/skills/verify -> ../../.agents/skills/verify for Claude Code discovery (line 45)."
+why = "Stores generated project verify skills under .agents/skills/ while keeping Claude Code discovery and /verify override via symlink."
+
+[[fork]]
+local = "skills/maintain-verification-skill/"
+upstream_repo = "https://github.com/michael-denyer/pstack-claude"
+upstream_path = "plugins/pstack/skills/maintain-verification-skill/"
+commit = "8c69e65aa1201df040c265fce32e8c39ae4be9e2"
+edits = "Added a fallback note to resolve ../poteto-mode/ sibling links via the installed poteto-mode skill (SKILL.md line 8); updated target lookup to prefer .agents/skills/verify* with .claude/skills/verify* as fallback for older skills and count symlink aliases once (SKILL.md line 36)."
+why = "Targets jjx's .agents/skills/verify location while still maintaining older .claude/skills/verify* skills without double-counting symlink aliases."
+
+[[fork]]
+local = "skills/create-formal-verification-skill/"
+upstream_repo = "https://github.com/michael-denyer/pstack-claude"
+upstream_path = "plugins/pstack/skills/create-formal-verification-skill/"
+commit = "8c69e65aa1201df040c265fce32e8c39ae4be9e2"
+edits = "Added a fallback note to resolve ../poteto-mode/ sibling links via the installed poteto-mode skill (SKILL.md line 8); replaced .claude/skills/<area>/SKILL.md with .agents/skills/<area>/SKILL.md and added a symlink note for Claude Code (SKILL.md line 44)."
+why = "Stores generated project formal-verification skills under .agents/skills/ while keeping Claude Code discovery via symlink."
+
+[[fork]]
+local = "skills/break-this-shi/"
+upstream_repo = "https://github.com/mattpocock/skills"
+upstream_path = "skills/engineering/to-tickets/SKILL.md"
+commit = "9e2abf8611a345efbf779aacb171cff015bcdeb6"
+tree = "2dee20ad722a31c04ededf9f2d83842473573045"
+edits = "light: no grilling; adds level/playbook/checks/tagged assumptions"
+why = "Standalone best-guess ticket splitter for jjx without an interactive grilling step, emitting jjx ticket frontmatter and tagged assumptions."
