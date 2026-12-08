@@ -1,0 +1,5 @@
+interface:
+  display_name: "Visualize (YouTube)"
+  short_description: "YouTube-style narrated explainer of a change"
+policy:
+  allow_implicit_invocation: false

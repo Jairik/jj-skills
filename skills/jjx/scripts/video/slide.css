@@ -1,0 +1,41 @@
+/* Base styles render.ts injects before each slide's own styles. Slide = 1920x960. */
+:root {
+  --bg: #15171c; --fg: #e9eaee; --muted: #8b90a0; --line: #3a3f4b; --card: #1e2128;
+  --accent: #5aa9ff; /* the thing being explained */
+  --ok: #3ecf8e;     /* done, passing, added */
+  --bad: #ff6b6b;    /* failed, broken, removed */
+  --wait: #ffc14d;   /* changed, waiting on the user */
+  --mono: "JetBrains Mono", "Noto Sans Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1920px; height: 960px; overflow: hidden; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 500 40px/1.3 "Inter", "Noto Sans", system-ui, sans-serif;
+  display: flex; align-items: center; justify-content: center; gap: 64px; padding: 64px;
+}
+.box { background: var(--card); border: 3px solid var(--line); border-radius: 20px; padding: 28px 40px; }
+.accent { color: var(--accent); border-color: var(--accent); }
+.ok { color: var(--ok); border-color: var(--ok); }
+.bad { color: var(--bad); border-color: var(--bad); }
+.wait { color: var(--wait); border-color: var(--wait); }
+.muted { color: var(--muted); }
+.hl { background: color-mix(in srgb, var(--wait) 28%, transparent); border-radius: 8px; padding: 0 8px; }
+.code { font: 400 30px/1.45 var(--mono); white-space: pre; background: #0d0f13; border: 2px solid var(--line); border-radius: 16px; padding: 24px 32px; }
+.add { background: color-mix(in srgb, var(--ok) 20%, transparent); display: block; }
+.del { background: color-mix(in srgb, var(--bad) 20%, transparent); display: block; text-decoration: line-through; }
+.shot { max-width: 100%; max-height: 832px; border-radius: 14px; border: 2px solid var(--line); box-shadow: 0 24px 64px #0009; }
+.mermaid { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.mermaid svg { width: 100%; height: 100%; max-width: none !important; }
+.draw { stroke-dasharray: var(--len, 1200); stroke-dashoffset: var(--len, 1200); animation: jjx-draw 0.8s ease-out forwards; }
+
+/* Build-in motion. Finite only; the slide must be still once it ends. */
+.new { animation: jjx-in 0.6s ease-out both; }
+.pop { animation: jjx-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.zoom { animation: jjx-zoom 1.2s ease-out both; }
+.d1 { animation-delay: 0.3s; } .d2 { animation-delay: 0.6s; } .d3 { animation-delay: 0.9s; } .d4 { animation-delay: 1.2s; }
+[data-cue]:not([data-on]) { visibility: hidden; animation: none !important; } /* shown when its sentence starts */
+@keyframes jjx-in { from { opacity: 0; transform: translateY(24px); } }
+@keyframes jjx-pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes jjx-zoom { from { transform: scale(1.12); } }
+@keyframes jjx-draw { to { stroke-dashoffset: 0; } }

@@ -53,6 +53,35 @@ Add `-a '*'` to any `npx skills add` command to target every installed agent. Fo
 | Tool | Scope | Purpose |
 | --- | --- | --- |
 | Bun | required | Runs `jjx` scripts (`config.ts`, `risk.ts`, `index-playbooks.ts`, `check-playbooks.mjs`) with native TOML parsing |
-| Kokoro | video skills only | Local TTS narration |
-| ffmpeg | video skills only | Video encoding and muxing |
-| Chromium | video skills only | Headless frame capture and rendering |
+| Kokoro (via `uv`) | video skills only | Local TTS narration (`-narrated`, `-youtube`) |
+| ffmpeg | video skills only | Video encoding, captions, and muxing |
+| Chromium | video skills only | Headless frame capture |
+
+## Video skills
+
+For the `visualize-this-shi-*` skills only. Everything installs per user; nothing needs sudo except your distro's ffmpeg package. Check with `bun <jjx>/scripts/video/doctor.ts`.
+
+| Tool | Setup |
+| --- | --- |
+| ffmpeg (with libass and libx264) | Your package manager, e.g. `sudo pacman -S ffmpeg`, `sudo apt install ffmpeg`, or `brew install ffmpeg` |
+| Chromium | `npx -y playwright install --only-shell chromium` (into `~/.cache/ms-playwright`), or set `JJX_CHROMIUM` to any Chromium or Chrome binary |
+| uv | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| Kokoro model (~350 MB; `-narrated`, `-youtube`) | The commands below |
+| Mermaid (`-youtube` only) | The commands below |
+
+```sh
+mkdir -p ~/.cache/jjx/kokoro && cd ~/.cache/jjx/kokoro
+curl -fLO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+curl -fLO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+cd ~/.cache/jjx
+curl -fLO https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js
+sha256sum -c <<'EOF'   # macOS: shasum -a 256 -c
+7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5  kokoro/kokoro-v1.0.onnx
+bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  kokoro/voices-v1.0.bin
+a43bc1afd446f9c4cc66ac5dd45d02e8d65e26fc5344ec0ef787f88d6ddb6f9e  mermaid.min.js
+EOF
+```
+
+`tts.py` checks the same Kokoro sums before it loads the model. The renderer allows no network, so slides load this copy of Mermaid (see `<jjx>/scripts/video/SCENE.md`).
+
+The first narrated render has `uv` fetch `kokoro-onnx` (with its own eSpeak NG) and, if needed, a Python 3.11–3.13 into uv's cache. Kokoro runs on the CPU. Set `JJX_KOKORO_DIR` to keep the model elsewhere.

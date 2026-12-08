@@ -213,6 +213,8 @@ Proposed split:
 **MVP:** `setup-jjx` → `jjx` (L0–L1) → `classify` → `break-this-shi` → catalog + `NOTICE.md` + `forks.toml`.
 **Later-skills grilling: done (2026-12-07).** After the MVP check: the batch of three video skills.
 
+**Video batch: built (2026-12-07), experimental.** The three `visualize-this-shi-*` skills differ only in content rules. They share one Bun renderer, `skills/jjx/scripts/video/`: Chromium over DevTools captures each slide's frames, ffmpeg fades and burns captions, Kokoro (via `uv`) voices narration, and `check.ts` enforces the measurable ketchup-video rules on the file. Awaiting feedback from real use.
+
 **MVP check:** `skeall` audit on each SKILL.md → ~3 real tasks per level (L0, L1) in a real repo → log issues here → fix before building more.
 
 **Later:** L2/L3 handoff + orchestration, `go-crazy`, `map-this`, `prototype-this-shi`, `review-pr`, `explain-this`, tracker skills.
@@ -304,7 +306,7 @@ T3 facts (from `orchestrator_capabilities`): T3 can delegate across providers. E
 ```jsonc
 {
   "roles": { "planner": "…@high", "orchestrator": "…@high", "worker": "…", "reviewer": "…@high" },
-  "levels": { "0": {…}, "1": { "approve": "on-risk" }, "2": {…}, "3": {…} },
+  "levels": { "0": {…}, "1": {…}, "2": {…}, "3": {…} },
   "risk": { "globs": ["**/migrations/**", "**/auth/**"], "maxFiles": 5 },
   "checks": { "test": "pnpm test", "typecheck": "pnpm tsc --noEmit" },
   "worktree": "default",

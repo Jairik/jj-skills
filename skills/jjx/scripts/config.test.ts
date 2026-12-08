@@ -148,7 +148,6 @@ interrogate = 2
 
     const l1 = runConfig(repo, home, ["--level", "1"]);
     expect(l1.exitCode).toBe(0);
-    expect(l1.stdout).toContain('levels.1.approve = "on-risk"');
     expect(l1.stdout).not.toContain("levels.0.");
     expect(l1.stdout).not.toContain("levels.2.");
 

@@ -57,3 +57,11 @@ commit = "9e2abf8611a345efbf779aacb171cff015bcdeb6"
 tree = "2dee20ad722a31c04ededf9f2d83842473573045"
 edits = "light: no grilling; adds level/playbook/checks/tagged assumptions"
 why = "Standalone best-guess ticket splitter for jjx without an interactive grilling step, emitting jjx ticket frontmatter and tagged assumptions."
+
+[[fork]]
+local = "skills/visualize-this-shi-ketchup/"
+upstream_repo = "https://github.com/michael-denyer/pstack-claude"
+upstream_path = "plugins/pstack/skills/ketchup-video/"
+commit = "8c69e65aa1201df040c265fce32e8c39ae4be9e2"
+edits = "Replaced the /ketchup chat-window framing and reply with a hand-off (short context note, then a worker on roles.worker), before/after inputs, and output to .jjx/videos/<slug>.mp4. Slides, Subtitles, and Render keep the upstream wording except: 'the chat's prose' -> 'the summary's prose'; added before-mode lines; 'Neither note goes in the reply' -> 'in the video'; dropped 'or in the text under them' and 'Set it small, but readable when the video plays at chat size'; the strip, render, and check sentences now name render.ts and check.ts, which do the mechanics."
+why = "Content rules for all three visualize-this-shi skills, rendered and checked by jjx's own Bun renderer (skills/jjx/scripts/video/) instead of one the agent improvises."

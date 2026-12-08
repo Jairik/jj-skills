@@ -7,8 +7,6 @@ explore = "claude/claude-haiku-5-5@medium"
 
 [levels.0]
 deslop_lines = 40
-[levels.1]
-approve = "on-risk"
 
 [checks]         # repo-wide named checks, referenced by name from tickets
 test = ""

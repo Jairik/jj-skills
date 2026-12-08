@@ -33,4 +33,6 @@ Write the repo file and its `.gitignore` rule (`.jjx/`) in the primary checkout,
 
 Run `bun <jjx>/scripts/config.ts --sources` and show the output.
 
+If any `visualize-this-shi-*` skill is installed, run `bun <jjx>/scripts/video/doctor.ts` and show each `missing` line.
+
 Check whether the project has a way to drive the real app for proof (`.agents/skills/verify`, or an existing harness). If not, offer to generate one with the sibling `create-verification-skill` skill.
