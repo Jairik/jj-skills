@@ -19,7 +19,7 @@ disable-model-invocation: true
 Follow steps 1–3 of `### L2–L3` in `<jjx>/SKILL.md`, with these changes:
 
 - In step 1, replace "Call the `grilling` skill, at depth `levels.<N>.grill`" with: ask the user nothing. Answer each question that depth would ask from the code; where the code can't answer, pick the answer and tag it `guess`.
-- In step 2, write `Finish` as: commit on `jjx/<slug>`; push only if the `/go-crazy` prompt said to.
+- In step 2, write `Finish` as: commit on `jjx/<slug>`; push only as **Irreversible actions** says.
 
 Skip step 4 ("Get approval") and step 5 ("Hand off"). Print the shared understanding, the tickets, and the model plan (at L3, the agent count first), then carry on in this thread.
 

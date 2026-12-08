@@ -5,7 +5,7 @@ description: "Generate a project-local skill that formally verifies the code whe
 
 # Create a formal verification skill
 
-If a `../poteto-mode/` sibling link fails, resolve it through the installed `poteto-mode` skill.
+If a `../poteto-mode/` or `../statechart/` sibling link fails, resolve it through the installed skill of that name.
 
 On Codex, read the [platform mapping](../poteto-mode/references/codex-tools.md), including its per-skill notes, before following this skill.
 

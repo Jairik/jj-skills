@@ -1,6 +1,6 @@
 ---
 name: visualize-this-shi-narrated
-description: Make a short narrated video of captioned slides that explains a change, before (from a plan or brief) or after (from the diff and closing summary). Experimental.
+description: Make a short narrated video of captioned slides that explains a change, before (from a plan or brief) or after (from the diff and closing summary). Experimental. Use for /visualize-this-shi-narrated.
 disable-model-invocation: true
 ---
 

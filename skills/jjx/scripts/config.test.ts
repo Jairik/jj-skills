@@ -177,6 +177,20 @@ interrogate = 2
     expect(JSON.parse(value)).toEqual(["codex/gpt-6.2-sol@high", "antigravity/gemini-4-neon@high"]);
   });
 
+  test("`inherit` is a valid role model, alone or inside the reviewer list", () => {
+    const { home, repo } = makeTempEnv();
+    writeFile(
+      join(home, ".config/jjx/config.toml"),
+      '[roles]\nworker = "inherit"\nreviewer = ["inherit", "codex/gpt-6.2-sol@high"]\n',
+    );
+
+    const res = runConfig(repo, home, ["--sources"]);
+    expect(res.exitCode).toBe(0);
+    const lines = res.stdout.split("\n");
+    expect(lines).toContain('roles.worker = "inherit"  # global');
+    expect(lines).toContain('roles.reviewer = ["inherit","codex/gpt-6.2-sol@high"]  # global');
+  });
+
   test("works from a repo subdirectory and outside any git repo (global only)", () => {
     const { home, repo } = makeTempEnv();
     writeFile(join(repo, ".jjx/config.toml"), `[checks]\ntest = "bun test"\n`);

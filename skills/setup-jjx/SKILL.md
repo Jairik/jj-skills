@@ -17,7 +17,7 @@ disable-model-invocation: true
 Ask in one numbered round, each with your recommended answer. Word each question so "yes" accepts your recommended answer. Ask only what applies to the chosen scope.
 
 1. **Scope:** global (`~/.config/jjx/config.toml`), repo (`.jjx/config.toml`), or both. Recommend both when no global config exists.
-2. **Role models** (`planner`, `orchestrator`, `reviewer`, `worker`, `explore`): show current values. `reviewer` takes one or more models; store several as a list (`["codex/gpt-6.2-sol@high", "antigravity/gemini-4-neon@high"]`) and each one reviews. Accept pasted T3 refs (`model:codex/gpt-6.2-sol`): strip the leading `model:`, confirm the effort that provider offers, and store `provider/model@effort`.
+2. **Role models** (`planner`, `orchestrator`, `reviewer`, `worker`, `explore`): show current values. `reviewer` takes one or more models; store several as a list (`["codex/gpt-6.2-sol@high", "antigravity/gemini-4-neon@high"]`) and each one reviews. Any role, and each reviewer in the list, may be `inherit`: the agent starts on the current thread's own model and effort. Accept pasted T3 refs (`model:codex/gpt-6.2-sol`): strip the leading `model:`, confirm the effort that provider offers, and store `provider/model@effort`.
 3. **Human tracker** (repo): `github` or `linear`.
 4. **Checks** (repo): the proposed commands; blank if none.
 
