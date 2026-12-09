@@ -28,9 +28,16 @@ public_api = []
 max_files = 5
 max_lines = 200
 
-[trackers]
-human = "github"           # github | linear
-agent_dir = ".jjx/tickets"
+[trackers.external]        # human-facing issues
+type = "markdown"          # markdown | github | linear
+dir = ".jjx/issues"        # markdown only: one flat folder, ids I-01, I-02, ...
+# repo = "owner/name"      # github only; default: the origin remote
+# team = ""                # linear only
+# project = ""             # linear only
+
+[trackers.internal]        # agent-facing tickets
+type = "markdown"          # markdown only for now
+dir = ".jjx/tickets"
 
 [prototype]
 workers = 5

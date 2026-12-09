@@ -4,7 +4,7 @@ level: 1
 playbook: feature
 status: ready            # ready | in-progress | done | stuck | skipped
 blocked_by: []
-human_issue: ""          # optional URL or #N
+external_issue: ""       # optional: external tracker ref (I-NN, #N, or URL)
 checks:                  # <=3 lines: a configured check name, `<cmd> → <expected>`, or `manual`
   - manual
 ---

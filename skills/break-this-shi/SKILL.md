@@ -1,6 +1,6 @@
 ---
 name: break-this-shi
-description: Split a plan, spec, or conversation into best-guess tracer-bullet tickets in the jjx agent tracker without grilling. Use for /break-this-shi.
+description: Split a plan, spec, or conversation into best-guess tracer-bullet tickets in the jjx internal tracker without grilling. Use for /break-this-shi.
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet ver
 
 `<jjx>` is the absolute path of the sibling `jjx` skill directory. If `<jjx>/scripts/config.ts`, `<jjx>/playbooks/INDEX.md`, or `<jjx>/templates/ticket.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
 
-From the repo root, run `bun <jjx>/scripts/config.ts` for `trackers.agent_dir` and the named `checks`. On exit 2, tell the user to run `/setup-jjx` and stop.
+From the repo root, run `bun <jjx>/scripts/config.ts` for `trackers.internal.dir` and the named `checks`. On exit 2, tell the user to run `/setup-jjx` and stop.
 
 ## Process
 
@@ -49,9 +49,9 @@ For each ticket, also assign:
 
 Don't quiz the user. Make your best guess on granularity, blocking edges, and scope.
 
-### 4. Write the tickets to the agent tracker
+### 4. Write the tickets to the internal tracker
 
-Write one file per ticket under `trackers.agent_dir`, using `<jjx>/templates/ticket.md`. Assign unused `T-NN` ids in dependency order (blockers first) and use them in `blocked_by`. Set `human_issue` when the source was an issue.
+Write one file per ticket under `trackers.internal.dir`, using `<jjx>/templates/ticket.md`. Assign unused `T-NN` ids in dependency order (blockers first) and use them in `blocked_by`. Set `external_issue` when the source was an external issue.
 
 Do NOT close or modify any parent issue.
 

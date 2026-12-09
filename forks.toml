@@ -72,8 +72,8 @@ upstream_repo = "https://github.com/mattpocock/skills"
 upstream_path = "skills/engineering/wayfinder/SKILL.md"
 commit = "7739eaed7f8f3915437a8def198a6d0d7206dbc7"
 tree = "25da74eadc3e388b2f2a2cc716f3d44b2fb9dfe0"
-edits = "Map and tickets move from the issue tracker to files in trackers.agent_dir; claim, frontier and close become ticket status; type replaces the wayfinder: labels; research branch push dropped; adds Publish the map (leaves with L:<n> and playbook:<name> labels, ask first, native GitHub sub-issues or Linear)."
-why = "Wayfinder for work too big for L3: decision tickets stay in the agent tracker and only the actionable map goes to the human tracker."
+edits = "Map and tickets move from the issue tracker to files in trackers.internal.dir; claim, frontier and close become ticket status; type replaces the wayfinder: labels; research branch push dropped; adds Publish the map (leaves with L:<n> and playbook:<name> labels, ask first, native GitHub sub-issues or Linear)."
+why = "Wayfinder for work too big for L3: decision tickets stay in the internal tracker and only the actionable map goes to the external tracker."
 
 # skills/jjx/templates/review.md is built from two upstream skills, so it has two entries.
 # Both licenses are in skills/jjx/templates/LICENSE.

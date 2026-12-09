@@ -116,15 +116,18 @@ max_files = 10
     expect(lines).toContain("risk.max_lines = 200  # bundled");
   });
 
-  test("--sources stays within bundled|global|repo and preserves duplicate array entries", () => {
+  test("--sources stays within bundled|global|repo|local and preserves duplicate array entries", () => {
     const { home, repo } = makeTempEnv();
     writeFile(join(home, ".config/jjx/config.toml"), '[risk]\nsensitive = ["a/**", "a/**"]\n');
     writeFile(join(repo, ".jjx/config.toml"), '[risk]\nsensitive = ["a/**"]\ndependency = []\n');
 
     const res = runConfig(repo, home, ["--sources"]);
     expect(res.exitCode).toBe(0);
-    const lines = res.stdout.split("\n");
-    for (const line of lines) expect(line).toMatch(/ {2}# (bundled|global|repo)$/);
+    const all = res.stdout.split("\n");
+    const header = all.filter((l) => l.startsWith("# "));
+    expect(header.map((l) => l.split(":")[0])).toEqual(["# bundled", "# global", "# repo"]);
+    const lines = all.filter((l) => !l.startsWith("# "));
+    for (const line of lines) expect(line).toMatch(/ {2}# (bundled|global|repo|local)$/);
     expect(lines).toContain('risk.sensitive = ["a/**","a/**","a/**"]  # repo');
     expect(lines.find((l) => l.startsWith("risk.dependency = "))).toMatch(/ {2}# bundled$/);
   });
@@ -206,6 +209,65 @@ interrogate = 2
     const outside = runConfig(nonGit.repo, nonGit.home, ["--sources"]);
     expect(outside.exitCode).toBe(0);
     expect(outside.stdout).toContain("prototype.workers = 3  # global");
+  });
+
+  test("local.toml overrides repo and appends risk arrays; a committed jjx.toml is the repo layer", () => {
+    const { home, repo } = makeTempEnv();
+    writeFile(join(repo, "jjx.toml"), '[roles]\nworker = "a/b@low"\n[risk]\nsensitive = ["x/**"]\n');
+    writeFile(join(repo, ".jjx/local.toml"), '[roles]\nworker = "inherit"\n[risk]\nsensitive = ["y/**"]\n');
+
+    const res = runConfig(repo, home, ["--sources"]);
+    expect(res.exitCode).toBe(0);
+    const lines = res.stdout.split("\n");
+    expect(lines).toContain(`# repo: ${join(repo, "jjx.toml")}`);
+    expect(lines).toContain('roles.worker = "inherit"  # local');
+    expect(lines.find((l) => l.startsWith("risk.sensitive = "))).toMatch(/"x\/\*\*","y\/\*\*"\] {2}# local$/);
+  });
+
+  test("both .jjx/config.toml and jjx.toml in one checkout is an error", () => {
+    const { home, repo } = makeTempEnv();
+    writeFile(join(repo, "jjx.toml"), "[roles]\n");
+    writeFile(join(repo, ".jjx/config.toml"), "[roles]\n");
+    const res = runConfig(repo, home);
+    expect(res.exitCode).toBe(1);
+    expect(res.stderr).toContain("keep one");
+  });
+
+  test("a worktree reads its own committed config before the primary checkout's", () => {
+    const { home, repo } = makeTempEnv();
+    const git = (...a: string[]) => Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: repo });
+    writeFile(join(repo, ".jjx/config.toml"), '[checks]\ntest = "committed"\n');
+    git("add", "-f", ".jjx/config.toml");
+    git("commit", "-q", "-m", "i");
+    const wt = join(repo, "../wt");
+    expect(git("worktree", "add", "-q", wt).exitCode).toBe(0);
+    writeFile(join(repo, ".jjx/config.toml"), '[checks]\ntest = "primary edit"\n');
+    expect(runConfig(wt, home).stdout).toContain('checks.test = "committed"');
+  });
+
+  test("old tracker keys fail with the new name", () => {
+    const { home, repo } = makeTempEnv();
+    writeFile(join(repo, ".jjx/config.toml"), '[trackers]\nhuman = "github"\n');
+    const res = runConfig(repo, home);
+    expect(res.exitCode).toBe(1);
+    expect(res.stderr).toContain("trackers.human was renamed to trackers.external.type");
+  });
+
+  test("tracker types are validated; the internal tracker is markdown only", () => {
+    const { home, repo } = makeTempEnv();
+    writeFile(join(repo, ".jjx/config.toml"), '[trackers.internal]\ntype = "github"\n');
+    const internal = runConfig(repo, home);
+    expect(internal.exitCode).toBe(1);
+    expect(internal.stderr).toContain("aren't supported for the internal tracker yet");
+
+    writeFile(join(repo, ".jjx/config.toml"), '[trackers.external]\ntype = "jira"\n');
+    expect(runConfig(repo, home).stderr).toContain("trackers.external.type must be one of markdown | github | linear");
+
+    writeFile(join(repo, ".jjx/config.toml"), '[trackers.external]\ntype = "linear"\nteam = "ENG"\n');
+    const ok = runConfig(repo, home);
+    expect(ok.exitCode).toBe(0);
+    expect(ok.stdout).toContain('trackers.external.type = "linear"');
+    expect(ok.stdout).toContain('trackers.internal.dir = ".jjx/tickets"');
   });
 
   test("rejects invalid arguments with exit 1", () => {

@@ -1,14 +1,14 @@
 ---
 name: map-this
-description: Map work too big for L3 as decision tickets in the agent tracker, resolve them one at a time, then publish the actionable map to the human tracker. Use for /map-this.
+description: Map work too big for L3 as decision tickets in the internal tracker, resolve them one at a time, then publish the actionable map to the external tracker. Use for /map-this.
 disable-model-invocation: true
 ---
 
 `<jjx>` is the absolute path of the sibling `jjx` skill directory. If `<jjx>/scripts/config.ts`, `<jjx>/playbooks/INDEX.md`, or `<jjx>/templates/ticket.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
 
-From the repo root, run `bun <jjx>/scripts/config.ts` for `trackers.human`, `trackers.agent_dir`, and `roles`. On exit 2, tell the user to run `/setup-jjx` and stop.
+From the repo root, run `bun <jjx>/scripts/config.ts` for `trackers.external`, `trackers.internal.dir`, and `roles`. On exit 2, tell the user to run `/setup-jjx` and stop.
 
-A loose idea has arrived, too big for L3, and wrapped in fog: the way from here to the **destination** isn't visible yet. Wayfinding is about finding that way, not charging at the destination. This skill charts the way as a **shared map** in the agent tracker, works its **decision tickets** (questions whose resolution is a decision, not slices of a build to execute) one at a time until the route is clear.
+A loose idea has arrived, too big for L3, and wrapped in fog: the way from here to the **destination** isn't visible yet. Wayfinding is about finding that way, not charging at the destination. This skill charts the way as a **shared map** in the internal tracker, works its **decision tickets** (questions whose resolution is a decision, not slices of a build to execute) one at a time until the route is clear.
 
 The destination varies per effort, and naming it is the first act of charting: it shapes every ticket. It might be a spec to hand off and iterate on, a decision to lock before planning starts, or a change made in place like a data-structure migration. The map is domain-agnostic: engineering work, course content, whatever fits the shape.
 
@@ -22,11 +22,11 @@ Every map and ticket has a **name**: its title. In everything the human reads (n
 
 ## The Map
 
-The map is a single file, `<trackers.agent_dir>/<slug>/map.md` in the primary checkout, the canonical artifact. Its tickets are the files beside it.
+The map is a single file, `<trackers.internal.dir>/<slug>/map.md` in the primary checkout, the canonical artifact. Its tickets are the files beside it.
 
 The map is an **index**, not a store. It lists the decisions made and points at the tickets that hold their detail; a decision lives in exactly one place, its ticket, so the map never restates it, only gists it and links.
 
-| Operation | In the agent tracker |
+| Operation | In the internal tracker |
 |---|---|
 | Child ticket | `<slug>/T-NN.md`; ids unique within the map |
 | Blocking | the ticket's `blocked_by` |
@@ -131,7 +131,7 @@ User invokes with a loose idea.
 3. **Create the map** (`<slug>/map.md`): Destination and Notes filled in, Decisions-so-far empty, the fog sketched into **Not yet specified**.
 4. **Create the tickets you can specify now** as files beside the map. Assign `T-NN` ids in dependency order (blockers first) and use them in `blocked_by`. Wiring sorts them into the frontier and the blocked; everything you can't yet specify stays in the fog: the **Not yet specified** section. Print every assumption, tagged `stated` (the user said it), `code` (`path:line`), or `guess` (neither).
 5. **Fire the research subagents.** For each `research` ticket you just created, spin up a subagent with a fresh context window that calls the Skill tool with "research" to resolve it in parallel, on the `worker` model (see Models in `<jjx>/SKILL.md`), saving its findings under `<slug>/assets/` with a context pointer from the ticket. The session that fired it records each resolution: the `## Answer`, `status: done`, and a line in Decisions so far.
-6. Stop: charting is one session's work; it hand-resolves nothing. Tell the user they can walk the map's tickets with `/get-next-ticket --dir <agent_dir>/<slug>`.
+6. Stop: charting is one session's work; it hand-resolves nothing. Tell the user they can walk the map's tickets with `/get-next-ticket --dir <internal.dir>/<slug>`.
 
 ### Work through the map
 
@@ -150,11 +150,15 @@ The user may run unblocked tickets in parallel, so expect other sessions to be e
 
 ## Publish the map
 
-The actionable part of the map goes to the human tracker (`trackers.human`). Decision tickets and assets stay in the agent tracker.
+The actionable part of the map goes to the external tracker (`trackers.external.type`). Decision tickets and assets stay in the internal tracker.
 
 1. **Draft the leaves**, one file per actionable leaf in `<slug>/leaves/`, from `<jjx>/templates/ticket.md`. Continue the map's numbering: each leaf's `id` is the next unused `T-NN` in the map folder, so it never repeats a decision ticket's. Set `level`, `playbook` (a `Task` playbook from `<jjx>/playbooks/INDEX.md`, or `none`), and `blocked_by` as `break-this-shi` does (its step 3). A leaf bigger than L3 isn't a leaf: split it or chart it further. Leave `checks` as `manual`; the leaf's own `/jjx` run picks real ones. Agent tickets are gitignored, so quote the decisions a leaf depends on in its body instead of linking them.
 2. **Show the full map and ask.** In one message: the parent issue's title (from the map's Destination) and body (the map body), then a table of the leaves (title, level, playbook, blocked by) and each leaf's body. Creating issues is outward-facing: create nothing until the user says yes. The `T-NN.md` files are gitignored, so in the body keep each decision's name and gist and drop the file links, and drop **Not yet specified** and **Out of scope** when empty.
-3. **Create on GitHub.** One parent "map" issue, one **native sub-issue** per leaf, each labelled `L:<n>` and `playbook:<name>` (no playbook label when `none`; create a missing label first). Create every issue first, then wire in a **second pass**: attach sub-issues, set native blocking, and write cross-references with real ids (a placeholder `#<n>` auto-links to an unrelated issue).
+3. **Create in the external tracker.**
+
+   If `trackers.external.type` is `markdown`, write files to `trackers.external.dir` (in the primary checkout), a flat folder whose ids `I-NN` count up across every map. The parent is an `I-NN.md` with the ticket frontmatter but no `level` or `playbook` (so it is never offered as next) and the map body. Each leaf becomes the next unused `I-NN.md`: its `blocked_by` rewritten to `I-NN` ids, and a `Part of I-NN` line under its title. Labels have no markdown form: `level` and `playbook` are the frontmatter fields.
+
+   If it is `github`: one parent "map" issue, one **native sub-issue** per leaf, each labelled `L:<n>` and `playbook:<name>` (no playbook label when `none`; create a missing label first). Create every issue first, then wire in a **second pass**: attach sub-issues, set native blocking, and write cross-references with real ids (a placeholder `#<n>` auto-links to an unrelated issue).
 
    ```bash
    gh label create <label> --force
@@ -164,5 +168,5 @@ The actionable part of the map goes to the human tracker (`trackers.human`). Dec
    gh api repos/{owner}/{repo}/issues/<leaf number>/dependencies/blocked_by -F issue_id=<blocker id>
    ```
 
-   If `trackers.human` is `linear`, make the same shape with the Linear MCP tools: a parent issue, a sub-issue per leaf, the same labels, blocking as relations. With no Linear tools, say so and leave the leaves in `<slug>/leaves/`. If a native call fails, fall back to a task list in the parent body and `Blocked by` lines in the leaf bodies, and tell the user.
-4. Set each leaf's `human_issue` to its URL and note the parent's link at the top of `map.md`. Return the parent's link by name. Each leaf later runs through `/jjx` at its own level.
+   If it is `linear`, make the same shape with the Linear MCP tools: a parent issue, a sub-issue per leaf, the same labels, blocking as relations. With no Linear tools, say so and leave the leaves in `<slug>/leaves/`. If a native call fails, fall back to a task list in the parent body and `Blocked by` lines in the leaf bodies, and tell the user.
+4. Set each leaf's `external_issue` to its `I-NN` id or URL and note the parent's link at the top of `map.md`. Return the parent's link by name. Each leaf later runs through `/jjx` at its own level.

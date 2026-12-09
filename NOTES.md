@@ -173,7 +173,7 @@ Confirmed: also add the symlink `.claude/skills/verify → ../../.agents/skills/
 
 | `review-pr` | review PR #N with chosen models and a per-repo methodology template | pstack `thermo-nuclear-review` + Matt `code-review` (standards + spec) |
 
-Tracker skills default to the agent tracker (`.jjx/tickets/`); `--human` switches to GitHub.
+Tracker skills default to the internal tracker (`.jjx/tickets/`); `--external` switches to the external one (markdown, GitHub, or Linear). See "setup-jjx redesign" below.
 
 **`review-pr` (confirmed):** `--pr 123 --models a,b`. Config key `review.template` points to a standards/methodology file (repo overrides global); bundled default used if unset. Output always saved to `.jjx/reviews/pr-<n>.md`; posting to GitHub asks first (irreversible rule).
 
@@ -224,7 +224,7 @@ Proposed split:
 - `roles.reviewer` is one model or a list; every listed reviewer runs.
 - The bundled role tags use T3 provider ids (`claudeAgent/…`).
 - `review.md` adds a Correctness section beside Standards and Spec.
-- `map-this` decision tickets live in `<agent_dir>/<slug>/` with a `type:` key.
+- `map-this` decision tickets live in `<internal.dir>/<slug>/` with a `type:` key.
 - Tracker logic (`get-next-ticket`, `look-for-stale-tickets`) is in `skills/jjx/scripts/tickets.ts`.
 - `typecheck` and `lint` checks added (TypeScript 7.0.2, Biome 2.2.4).
 
@@ -319,7 +319,7 @@ Any role may be `inherit`: the agent starts on the current thread's own model an
   "levels": { "0": { "deslop_lines": 40 }, "2": { "grill": "adaptive" }, "3": { "grill": "thorough", "interrogate": 2 } },
   "risk": { "sensitive": ["**/migrations/**", "**/auth/**"], "max_files": 5, "max_lines": 200 },
   "checks": { "test": "pnpm test", "typecheck": "pnpm tsc --noEmit" },
-  "trackers": { "human": "linear", "agent_dir": ".jjx/tickets" },
+  "trackers": { "external": { "type": "linear", "team": "ENG" }, "internal": { "type": "markdown", "dir": ".jjx/tickets" } },
   "prototype": { "workers": 5 },
   "review": { "template": ".jjx/review.md" }
 }
@@ -335,3 +335,19 @@ A script resolves the config for the chosen level and prints only that slice.
 - Suite name: **`jjx`** (avoids Jujutsu's `jj`/`.jj/`). Entry skill = `/jjx`.
 - Config format: **TOML**.
 - Risk-trigger table above: **confirmed** as defaults.
+
+## setup-jjx redesign (in progress, 2026-12-08)
+
+Flow: show global defaults → "Use global defaults?" → if no, edit section by section → per-repo round (detected, confirmed) → write → verify → offers. Decisions sort into three tiers: global defaults, per-repo every time, opinionated (never asked).
+
+- **M5, commit config (confirmed):** setup asks "Commit jjx config to this repo?" Default **no → A** (all `.jjx/` gitignored). Yes → **B** (`.jjx/config.toml` + `playbooks/` committed; `local.toml` and state gitignored via `.jjx/.gitignore`) or **C** (root `jjx.toml` committed, `.jjx/` gitignored).
+- **Trackers (confirmed):** `[trackers.external]` (human-facing; `markdown | github | linear`, default `markdown`, `dir = ".jjx/issues"`) and `[trackers.internal]` (agent-facing; `markdown` only, `dir = ".jjx/tickets"`).
+  - T1: internal is markdown-only; when asked for github/linear, the agent says it isn't supported yet and invites filing an issue.
+  - T2: external and internal dirs are separate.
+  - T4: clean rename, no shim: `human`→`external.type`, `agent_dir`→`internal.dir`, `human_issue`→`external_issue`, `--human`→`--external`.
+  - T5: external is asked per repo (default markdown); internal is never asked.
+  - T3: one issue shape (title, level, playbook, status, blocked-by, body) maps to every external type: markdown frontmatter, GitHub labels + sub-issues, Linear labels + relations. Skills write the shape; a per-type adapter publishes it. Markdown→GitHub/Linear migration deferred.
+  - T6: under B/C, `.jjx/issues/` (external markdown) is committed; under A it is gitignored.
+- **Defaults screen (confirmed):** S1 shows global-tier sections only (Roles, Levels, Risk, Prototype, Review); S2 one line per section, full keys only when editing; S3 "no" → multi-select sections → one round each, current value as default; S4 ask once "this repo only (default) or also global?"; S5 first run shows built-ins, accepting writes global, unavailable default models flagged and Roles must be edited first; S6 no named profiles; S7 `--defaults` flag accepts global + detected repo values silently.
+- **Re-runs (confirmed):** R1 same screen with sources, ask only about keys new since last setup and changed detected values; R2 repo config records `[setup] schema = N, commit = "A|B|C"`.
+- **Per-repo round (confirmed):** P1 always propose `test`/`typecheck`/`lint`, offer detected extras; P2 check binaries exist (`command -v`), never run checks; P3 GitHub uses origin, Linear picks team/project via MCP (no tools → say so, fall back to markdown); P4 labels created lazily at first publish; P5 `public_api` proposed from manifests (empty → say the trigger is off); P6 propose only existing, uncovered `sensitive` paths; P7 monorepo checks stay root-level; P8 verify skill offered, default later, symlink auto; P9 never touch AGENTS.md; P10 commit question (M5) + "repo only or global" (S4) asked last, together. #16 glossary/ADR: no config, `domain-modeling` owns the convention; setup only reports. Dependency check runs after writing and reports only what's missing.

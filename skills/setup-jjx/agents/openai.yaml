@@ -1,5 +1,5 @@
 interface:
   display_name: "Setup jjx"
-  short_description: "Configure jjx role models, tracker, and checks"
+  short_description: "Set up jjx defaults and this repo's checks, tracker, and config"
 policy:
   allow_implicit_invocation: false

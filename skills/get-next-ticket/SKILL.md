@@ -1,6 +1,6 @@
 ---
 name: get-next-ticket
-description: Show the next ready, unblocked ticket and ask whether to start it with /jjx at its stored level, or with /map-this if it is a decision ticket. Reads the agent tracker; --human reads GitHub Issues. Use for /get-next-ticket.
+description: Show the next ready, unblocked ticket and ask whether to start it with /jjx at its stored level, or with /map-this if it is a decision ticket. Reads the internal tracker; --external reads the external one (markdown or GitHub Issues). Use for /get-next-ticket.
 disable-model-invocation: true
 ---
 
@@ -8,16 +8,18 @@ disable-model-invocation: true
 
 Run from the repo root. The next ticket is the one with `status: ready`, every `blocked_by` item `done`, and the lowest id.
 
-The agent tracker reads the top-level tickets in `trackers.agent_dir`. To work through a `map-this` map, run this skill with `--dir <agent_dir>/<slug>` (its decision tickets) or `--dir <agent_dir>/<slug>/leaves` (its drafted leaves) and pass it on to the script; each folder has its own ids.
+The internal tracker reads the top-level tickets in `trackers.internal.dir`. To work through a `map-this` map, run this skill with `--dir <internal.dir>/<slug>` (its decision tickets) or `--dir <internal.dir>/<slug>/leaves` (its drafted leaves) and pass it on to the script; each folder has its own ids.
 
 ## 1. Find it
 
 | Tracker | Command |
 |---|---|
-| Agent (default) | `bun <jjx>/scripts/tickets.ts next [--dir <path>]` |
-| GitHub (`--human`) | Fetch the issues, then pipe the JSON to `bun <jjx>/scripts/tickets.ts next --issues` |
+| Internal (default) | `bun <jjx>/scripts/tickets.ts next [--dir <path>]` |
+| External, `markdown` (`--external`) | `bun <jjx>/scripts/tickets.ts next --external` |
+| External, `github` (`--external`) | Fetch the issues, then pipe the JSON to `bun <jjx>/scripts/tickets.ts next --external` |
+| External, `linear` (`--external`) | Not supported yet: say so and stop |
 
-For `--human`, list every issue, closed ones too, with `gh issue list --state all --limit 200 --json number,title,state,labels,updatedAt,body`. If exactly 200 come back, raise the limit and fetch again, or a blocker past the cutoff shows as `missing`. Only issues with an `L:<n>` label can be offered as next, so the parent map issue is skipped. A blocker's state (open or closed) comes from this same list, labelled or not.
+For an external `github` tracker, list every issue, closed ones too, with `gh issue list --state all --limit 200 --json number,title,state,labels,updatedAt,body`. If exactly 200 come back, raise the limit and fetch again, or a blocker past the cutoff shows as `missing`. Only issues with an `L:<n>` label can be offered as next, so the parent map issue is skipped. A blocker's state (open or closed) comes from this same list, labelled or not.
 
 Then, for each open `L:<n>` issue, fetch its native blockers with `gh api --paginate repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by --jq '.[].number'` and collect every number it prints (one per line, across all pages). When there are any, add them to that issue's JSON as `blockedBy` before piping. The script merges `blockedBy` with the issue's `Blocked by #N` body lines, so keep the body as it is.
 
@@ -35,4 +37,4 @@ If the ticket has a `type` (a `map-this` decision ticket), ask "continue with `/
 
 Otherwise ask "start with `/jjx`?" If yes, check it is still next (below), then follow the sibling `jjx` skill on the ticket at the level and playbook it stores. In `## 1. Classify`, keep the stored level and playbook instead of reclassifying, but still load the config and any project playbooks.
 
-**Check it is still next.** Another session may claim the ticket while the user decides. Before handing off, run section 1's command again (for `--human`, refetch the issue and its blockers) and reread the ticket. Confirm it is still `ready` and unblocked. If not, say so and show the new next ticket instead (section 2). If it is, claim an agent ticket by setting its `status` to `in-progress` before you hand off.
+**Check it is still next.** Another session may claim the ticket while the user decides. Before handing off, run section 1's command again (for an external `github` tracker, refetch the issue and its blockers) and reread the ticket. Confirm it is still `ready` and unblocked. If not, say so and show the new next ticket instead (section 2). If it is, claim a markdown ticket by setting its `status` to `in-progress` before you hand off.

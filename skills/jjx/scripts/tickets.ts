@@ -1,13 +1,19 @@
 #!/usr/bin/env bun
-// Applies the get-next-ticket and look-for-stale-tickets rules to the agent tracker.
-// Usage: bun tickets.ts next  [--dir <path>] [--issues]
-//        bun tickets.ts stale [--dir <path>] [--days 14] [--closed <ref,...>] [--repo <owner/repo>] [--issues]
-// --dir     ticket folder (default: trackers.agent_dir, resolved from the primary checkout).
+// Applies the get-next-ticket and look-for-stale-tickets rules to the internal (agent-facing)
+// tracker, or with --external to the external (human-facing) one.
+// Usage: bun tickets.ts next  [--dir <path>] [--external | --issues]
+//        bun tickets.ts stale [--dir <path>] [--days 14] [--closed <ref,...>] [--repo <owner/repo>] [--external | --issues]
+// --dir     ticket folder (default: trackers.internal.dir, resolved from the primary checkout).
 //           A relative path also resolves against the primary checkout, even from a linked worktree.
 //           Only the top-level `*.md` files of that folder are read (ids are per folder), and a
-//           map-this `map.md` is skipped. For a map-this map, pass its folder (`<agent_dir>/<slug>`)
-//           or its drafted leaves (`<agent_dir>/<slug>/leaves`), each a separate id space.
-// --closed  human_issue refs the caller found closed on GitHub (`#12`, `owner/repo#12`, or an issue URL).
+//           map-this `map.md` is skipped. For a map-this map, pass its folder (`<internal.dir>/<slug>`)
+//           or its drafted leaves (`<internal.dir>/<slug>/leaves`), each a separate id space.
+// --external  the external tracker, by `trackers.external.type`. markdown: read `trackers.external.dir`
+//           (flat, ids `I-NN`) with the GitHub rules below: only issues with a `level` are candidates
+//           (the map parent has none), and every file's status still counts for blockers. github: the
+//           same as --issues. linear: not supported here (exit 1); the skill reads it via Linear MCP.
+// --closed  external_issue refs the caller found closed on GitHub (`#12`, `owner/repo#12`, or an issue URL).
+//           Not needed when the external tracker is markdown: `stale` reads each `I-NN` file's status.
 // --repo    the current repo, `owner/repo`: a bare ref (`#12`, `12`) means this repo's issue. Default:
 //           the primary checkout's `origin` remote, also when `--repo` is empty. With neither, a
 //           bare ref matches only bare refs.
@@ -19,14 +25,16 @@
 // Rules:
 // - next: first ticket (lowest id, numeric: T-2 < T-10) with status `ready` whose every
 //   `blocked_by` id is `done`. A blocker id that matches no ticket counts as not done.
-// - stale: not `done`/`skipped`, and no change for `--days` (default 14) or more. `.jjx/` is
-//   gitignored, so "change" is the file's mtime. For issues it is `updatedAt`.
-// - closable: not `done`/`skipped`, and its `human_issue` is in `--closed`. Without `--closed`
-//   the script cannot see GitHub, so it prints a `check:` line per `human_issue` instead.
+// - stale: not `done`/`skipped`, and no change for `--days` (default 14) or more. "Change" is the
+//   file's mtime (tickets are gitignored, so there is no commit history to read). For issues it is `updatedAt`.
+// - closable: not `done`/`skipped`, and its `external_issue` is closed: listed in `--closed`, or,
+//   with a markdown external tracker, an `I-NN` file there that is `done`/`skipped`. When the state
+//   can't be known (GitHub without `--closed`, or a ref with no matching file), it prints a `check:`
+//   line per `external_issue` instead.
 // - Malformed ticket files are reported on `malformed:` lines and skipped; they never crash a run.
 import { existsSync, readdirSync, statSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { loadConfig, mainRoot } from "./config.ts";
+import { loadConfig, mainRoot, trackers } from "./config.ts";
 
 const DAY = 86_400_000;
 
@@ -37,7 +45,7 @@ export interface Ticket {
   type?: string; // map-this decision tickets: research | prototype | grilling | task. They have no level or playbook.
   status: string;
   blockedBy: string[];
-  humanIssue?: string;
+  externalIssue?: string;
   checks?: string[]; // the `checks:` lines, as written
   updated: Date; // last change: file mtime, or the issue's updatedAt
   where: string; // file path, or the issue title
@@ -130,7 +138,7 @@ export function parseTicket(text: string, where: string, updated: Date): Ticket 
     type: scalar(fields.get("type") ?? "") || undefined,
     status,
     blockedBy,
-    humanIssue: scalar(fields.get("human_issue") ?? "") || undefined,
+    externalIssue: scalar(fields.get("external_issue") ?? "") || undefined,
     checks: list(fields.get("checks") ?? "", blocks.get("checks") ?? []) ?? [],
     updated,
     where,
@@ -270,20 +278,26 @@ function sameRef(a: string, b: string, repo?: string): boolean {
 
 export interface Stale {
   stale: { ticket: Ticket; days: number }[];
-  closable: Ticket[]; // linked human issue is closed
-  check: Ticket[]; // has a human_issue and no `closed` list was given
+  closable: Ticket[]; // linked external issue is closed
+  check: Ticket[]; // has an external_issue whose state is unknown
 }
 
-// `repo` is the current repo as `owner/repo`, for qualifying bare refs.
-export function findStale(tickets: Ticket[], now: Date, days: number, closed?: string[], repo?: string): Stale {
+// Is this external ref closed? `undefined` = unknown, which prints a `check:` line.
+export type ClosedLookup = (ref: string) => boolean | undefined;
+
+// `closed` is a list of closed refs (a ref not in it is open) or a lookup. `repo` is the current repo
+// as `owner/repo`, for qualifying bare refs in a list.
+export function findStale(tickets: Ticket[], now: Date, days: number, closed?: string[] | ClosedLookup, repo?: string): Stale {
+  const lookup: ClosedLookup | undefined = Array.isArray(closed) ? (ref) => closed.some((c) => sameRef(c, ref, repo)) : closed;
   const r: Stale = { stale: [], closable: [], check: [] };
   for (const ticket of [...tickets].sort(byId)) {
     if (ticket.status === "done" || ticket.status === "skipped") continue;
     const age = Math.floor((now.getTime() - ticket.updated.getTime()) / DAY);
     if (age >= days) r.stale.push({ ticket, days: age });
-    if (!ticket.humanIssue) continue;
-    if (closed === undefined) r.check.push(ticket);
-    else if (closed.some((c) => sameRef(c, ticket.humanIssue!, repo))) r.closable.push(ticket);
+    if (!ticket.externalIssue) continue;
+    const isClosed = lookup?.(ticket.externalIssue);
+    if (isClosed === undefined) r.check.push(ticket);
+    else if (isClosed) r.closable.push(ticket);
   }
   return r;
 }
@@ -306,17 +320,39 @@ export function renderNext(r: Next, bad: string[], missing: boolean, dir?: strin
 export function renderStale(r: Stale, bad: string[], missing = false, dir?: string): string {
   const lines = [
     ...r.stale.map((s) => `stale: ${s.ticket.id} · ${s.days}d since change · ${s.ticket.where}`),
-    ...r.closable.map((t) => `closable: ${t.id} · human issue ${t.humanIssue} is closed · ${t.where}`),
-    ...r.check.map((t) => `check: ${t.id} · human_issue ${t.humanIssue}`),
+    ...r.closable.map((t) => `closable: ${t.id} · external issue ${t.externalIssue} is closed · ${t.where}`),
+    ...r.check.map((t) => `check: ${t.id} · external_issue ${t.externalIssue}`),
   ];
   if (!r.stale.length && !r.closable.length) lines.unshift(`stale: none${missing ? notFound(dir) : ""}`);
   return [...lines, ...malformed(bad)].join("\n");
 }
 
+// ---- markdown external tracker ----
+
+// The external markdown folder read like GitHub issues: every file's status counts for blockers,
+// but only files with a `level` are candidates (map-this's parent issue has none).
+export function externalMarkdown(read: Read): { read: Read; known: Map<string, string> } {
+  return {
+    read: { ...read, tickets: read.tickets.filter((t) => t.level !== undefined) },
+    known: new Map(read.tickets.map((t): [string, string] => [t.id, t.status])),
+  };
+}
+
+// External refs resolved against the markdown folder: `done`/`skipped` is closed, other statuses
+// are open, and a ref with no matching file is unknown.
+export function markdownLookup(external: Ticket[]): ClosedLookup {
+  const status = new Map(external.map((t): [string, string] => [t.id.toLowerCase(), t.status]));
+  return (ref) => {
+    const s = status.get(ref.trim().toLowerCase());
+    return s === undefined ? undefined : s === "done" || s === "skipped";
+  };
+}
+
 // ---- CLI ----
 
 if (import.meta.main) {
-  const usage = "usage: bun tickets.ts next [--dir <path>] [--issues] | stale [--dir <path>] [--days <n>] [--closed <ref,...>] [--repo <owner/repo>] [--issues]";
+  const usage =
+    "usage: bun tickets.ts next [--dir <path>] [--external | --issues] | stale [--dir <path>] [--days <n>] [--closed <ref,...>] [--repo <owner/repo>] [--external | --issues]";
   const fail = (msg: string): never => {
     console.error(msg);
     process.exit(1);
@@ -329,10 +365,12 @@ if (import.meta.main) {
   let closed: string[] | undefined;
   let repo: string | undefined;
   let issues = false;
+  let external = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     const value = args[i + 1];
     if (a === "--issues") issues = true;
+    else if (a === "--external") external = true;
     else if (a === "--dir" && value !== undefined) {
       dir = value;
       i++;
@@ -347,10 +385,21 @@ if (import.meta.main) {
       i++;
     } else fail(usage);
   }
+  if (issues && external) fail(usage);
 
   try {
+    const cfg = await loadConfig();
+    const tr = trackers(cfg);
+    // Folders are read from the primary checkout, where gitignored state lives and map-this writes,
+    // so a relative `--dir` resolves against it, not the cwd.
+    const root = mainRoot(process.cwd()) ?? process.cwd();
+    if (external) {
+      if (tr.external.type === "linear") fail("the linear external tracker has no script adapter: read it with the Linear MCP tools");
+      if (tr.external.type === "github") issues = true;
+    }
+
     let read: Read;
-    let known: Map<string, string> | undefined; // --issues: every issue's state, for blocker lookups
+    let known: Map<string, string> | undefined; // every issue's state, for blocker lookups
     if (issues) {
       let json: unknown;
       try {
@@ -361,25 +410,22 @@ if (import.meta.main) {
       read = { tickets: issuesToTickets(json), bad: [], missing: false };
       known = issueStatuses(json);
     } else {
-      // Folders are read from the primary checkout, since `.jjx/` is gitignored and not in a fresh
-      // worktree; map-this writes there too. So a relative `--dir` resolves against it, not the cwd.
-      const root = mainRoot(process.cwd()) ?? process.cwd();
-      if (dir === undefined) {
-        const cfg = await loadConfig();
-        dir = ((cfg.values.trackers as { agent_dir?: string } | undefined)?.agent_dir ?? ".jjx/tickets") as string;
-      }
-      dir = resolve(root, dir);
+      dir = resolve(root, dir ?? (external ? tr.external.dir : tr.internal.dir));
       read = readTickets(dir);
+      if (external) ({ read, known } = externalMarkdown(read));
     }
     if (cmd === "next") console.log(renderNext(pickNext(read.tickets, known), read.bad, read.missing, dir));
     else {
-      // Bare refs in `--closed` and `human_issue` are qualified with the current repo: `--repo`, else origin.
+      let lookup: string[] | ClosedLookup | undefined = closed;
+      if (closed === undefined && !issues && !external && tr.external.type === "markdown") {
+        lookup = markdownLookup(readTickets(resolve(root, tr.external.dir)).tickets);
+      }
+      // Bare refs in `--closed` and `external_issue` are qualified with the current repo: `--repo`, else origin.
       if (repo === undefined && closed !== undefined) {
-        const root = mainRoot(process.cwd());
-        const url = root ? Bun.spawnSync(["git", "remote", "get-url", "origin"], { cwd: root, stderr: "ignore" }).stdout.toString() : "";
+        const url = Bun.spawnSync(["git", "remote", "get-url", "origin"], { cwd: root, stderr: "ignore" }).stdout.toString();
         repo = repoFromRemote(url);
       }
-      console.log(renderStale(findStale(read.tickets, new Date(), days, closed, repo), read.bad, read.missing, dir));
+      console.log(renderStale(findStale(read.tickets, new Date(), days, lookup, repo), read.bad, read.missing, dir));
     }
   } catch (e) {
     fail((e as Error).message);

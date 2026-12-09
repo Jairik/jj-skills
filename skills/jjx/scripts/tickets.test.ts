@@ -31,14 +31,14 @@ function tmp(prefix = "jjx-tickets-test-") {
 }
 
 // A ticket file shaped like templates/ticket.md; `lines` adds extra frontmatter lines.
-function ticketFile(id: string, o: { status?: string; blocked_by?: string; human_issue?: string; level?: number; lines?: string } = {}) {
+function ticketFile(id: string, o: { status?: string; blocked_by?: string; external_issue?: string; level?: number; lines?: string } = {}) {
   return `---
 id: ${id}
 level: ${o.level ?? 1}
 playbook: feature
 status: ${o.status ?? "ready"}            # ready | in-progress | done | stuck | skipped
 blocked_by: ${o.blocked_by ?? "[]"}
-human_issue: ${o.human_issue ?? '""'}          # optional URL or #N
+external_issue: ${o.external_issue ?? '""'}          # optional URL or #N
 checks:                  # <=3 lines
   - manual
   - \`bun test → pass\`
@@ -76,16 +76,16 @@ describe("parseTicket", () => {
       playbook: "feature",
       status: "ready",
       blockedBy: [],
-      humanIssue: undefined,
+      externalIssue: undefined,
       checks: ["manual", "`bun test → pass`"],
       updated: NOW,
       where: "/x/T-01.md",
     });
   });
 
-  test("reads inline and block blocked_by lists, quoted items, and a quoted human_issue", () => {
-    const inline = parseTicket(ticketFile("T-03", { blocked_by: `[T-01, "T-02"]`, human_issue: `"#12"` }), "w", NOW);
-    expect(inline).toMatchObject({ blockedBy: ["T-01", "T-02"], humanIssue: "#12" });
+  test("reads inline and block blocked_by lists, quoted items, and a quoted external_issue", () => {
+    const inline = parseTicket(ticketFile("T-03", { blocked_by: `[T-01, "T-02"]`, external_issue: `"#12"` }), "w", NOW);
+    expect(inline).toMatchObject({ blockedBy: ["T-01", "T-02"], externalIssue: "#12" });
 
     const block = parseTicket(ticketFile("T-04", { blocked_by: "\n  - T-01\n  - T-02 # why" }), "w", NOW);
     expect(block).toMatchObject({ blockedBy: ["T-01", "T-02"] });
@@ -98,8 +98,8 @@ describe("parseTicket", () => {
   });
 
   test("an unindented checks list is read as checks, not mixed into blocked_by", () => {
-    const text = "---\nid: T-01\nstatus: ready\nblocked_by:\n- T-00\nchecks:\n- manual\n- `bun test → pass`\nhuman_issue: \"#7\"\n---\n";
-    expect(parseTicket(text, "w", NOW)).toMatchObject({ blockedBy: ["T-00"], humanIssue: "#7" });
+    const text = "---\nid: T-01\nstatus: ready\nblocked_by:\n- T-00\nchecks:\n- manual\n- `bun test → pass`\nexternal_issue: \"#7\"\n---\n";
+    expect(parseTicket(text, "w", NOW)).toMatchObject({ blockedBy: ["T-00"], externalIssue: "#7" });
     // Unindented checks right after an empty inline blocked_by must leave it empty.
     const empty = "---\nid: T-01\nstatus: ready\nblocked_by: []\nchecks:\n- manual\n---\n";
     expect(parseTicket(empty, "w", NOW)).toMatchObject({ blockedBy: [] });
@@ -120,9 +120,9 @@ describe("parseTicket", () => {
     }
   });
 
-  test("a bare '#12' human_issue is the ref, not a comment", () => {
-    expect(parseTicket(ticketFile("T-01", { human_issue: "#12" }), "w", NOW)).toMatchObject({ humanIssue: "#12" });
-    expect(parseTicket(ticketFile("T-01", { human_issue: "# optional" }), "w", NOW)).toMatchObject({ humanIssue: undefined });
+  test("a bare '#12' external_issue is the ref, not a comment", () => {
+    expect(parseTicket(ticketFile("T-01", { external_issue: "#12" }), "w", NOW)).toMatchObject({ externalIssue: "#12" });
+    expect(parseTicket(ticketFile("T-01", { external_issue: "# optional" }), "w", NOW)).toMatchObject({ externalIssue: undefined });
   });
 
   test("handles CRLF line endings and a single scalar blocked_by", () => {
@@ -290,13 +290,13 @@ describe("findStale", () => {
 
   test("done and skipped tickets are never reported", () => {
     const old = new Date(NOW.getTime() - 90 * DAY);
-    const r = findStale([T("T-01", { status: "done", updated: old, humanIssue: "#1" }), T("T-02", { status: "skipped", updated: old })], NOW, 14, ["#1"]);
+    const r = findStale([T("T-01", { status: "done", updated: old, externalIssue: "#1" }), T("T-02", { status: "skipped", updated: old })], NOW, 14, ["#1"]);
     expect(r).toEqual({ stale: [], closable: [], check: [] });
   });
 
-  test("a closed human issue makes an open ticket closable, matching URL and #N spellings", () => {
+  test("a closed external issue makes an open ticket closable, matching URL and #N spellings", () => {
     const r = findStale(
-      [T("T-01", { humanIssue: "#12" }), T("T-02", { humanIssue: "https://github.com/o/r/issues/12" }), T("T-03", { humanIssue: "#13" })],
+      [T("T-01", { externalIssue: "#12" }), T("T-02", { externalIssue: "https://github.com/o/r/issues/12" }), T("T-03", { externalIssue: "#13" })],
       NOW,
       14,
       ["#12"],
@@ -308,12 +308,12 @@ describe("findStale", () => {
 
   // A bare ref (`#12`, `12`) is the current repo's issue, so it is qualified with `repo` first.
   const refs = () => [
-    T("T-01", { humanIssue: "other/repo#12" }),
-    T("T-02", { humanIssue: "o/r#12" }),
-    T("T-03", { humanIssue: "https://github.com/O/R/issues/12" }),
-    T("T-04", { humanIssue: "https://github.com/other/repo/issues/12" }),
-    T("T-05", { humanIssue: "#12" }),
-    T("T-06", { humanIssue: "12" }),
+    T("T-01", { externalIssue: "other/repo#12" }),
+    T("T-02", { externalIssue: "o/r#12" }),
+    T("T-03", { externalIssue: "https://github.com/O/R/issues/12" }),
+    T("T-04", { externalIssue: "https://github.com/other/repo/issues/12" }),
+    T("T-05", { externalIssue: "#12" }),
+    T("T-06", { externalIssue: "12" }),
   ];
   const closableIds = (closed: string[], repo?: string) => findStale(refs(), NOW, 14, closed, repo).closable.map((t) => t.id);
 
@@ -331,24 +331,24 @@ describe("findStale", () => {
   test("without a known repo, a bare ref matches only bare refs", () => {
     expect(closableIds(["o/r#12"])).toEqual(["T-02", "T-03"]);
     expect(closableIds(["#12"])).toEqual(["T-05", "T-06"]);
-    const bare = findStale([T("T-01", { humanIssue: "o/r#12" }), T("T-02", { humanIssue: "#13" })], NOW, 14, ["12"]);
+    const bare = findStale([T("T-01", { externalIssue: "o/r#12" }), T("T-02", { externalIssue: "#13" })], NOW, 14, ["12"]);
     expect(bare.closable).toEqual([]);
   });
 
-  test("without a closed list, tickets with a human_issue are listed to check", () => {
-    const r = findStale([T("T-01", { humanIssue: "#12" }), T("T-02")], NOW, 14);
+  test("without a closed list, tickets with a external_issue are listed to check", () => {
+    const r = findStale([T("T-01", { externalIssue: "#12" }), T("T-02")], NOW, 14);
     expect(r.check.map((t) => t.id)).toEqual(["T-01"]);
     expect(r.closable).toEqual([]);
   });
 
   test("stale and closable can both apply to one ticket", () => {
-    const r = findStale([T("T-01", { humanIssue: "#4", updated: new Date(NOW.getTime() - 30 * DAY) })], NOW, 14, ["#4"]);
+    const r = findStale([T("T-01", { externalIssue: "#4", updated: new Date(NOW.getTime() - 30 * DAY) })], NOW, 14, ["#4"]);
     expect(r.stale).toHaveLength(1);
     expect(r.closable).toHaveLength(1);
   });
 });
 
-describe("issuesToTickets (--human)", () => {
+describe("issuesToTickets (--issues)", () => {
   const issues = [
     { number: 1, title: "Map: big thing", state: "OPEN", labels: [{ name: "map" }], updatedAt: "2026-12-01T00:00:00Z", body: "" },
     { number: 2, title: "Leaf A", state: "CLOSED", labels: [{ name: "L:2" }, { name: "playbook:feature" }], updatedAt: "2026-12-01T00:00:00Z", body: "" },
@@ -452,10 +452,10 @@ describe("render", () => {
 
   test("renderStale: stale, closable, check, and nothing", () => {
     const out = renderStale(
-      { stale: [{ ticket: T("T-01"), days: 20 }], closable: [T("T-02", { humanIssue: "#12", where: "/x/T-02.md" })], check: [T("T-03", { humanIssue: "#14" })] },
+      { stale: [{ ticket: T("T-01"), days: 20 }], closable: [T("T-02", { externalIssue: "#12", where: "/x/T-02.md" })], check: [T("T-03", { externalIssue: "#14" })] },
       [],
     );
-    expect(out).toBe(["stale: T-01 · 20d since change · /x/T-01.md", "closable: T-02 · human issue #12 is closed · /x/T-02.md", "check: T-03 · human_issue #14"].join("\n"));
+    expect(out).toBe(["stale: T-01 · 20d since change · /x/T-01.md", "closable: T-02 · external issue #12 is closed · /x/T-02.md", "check: T-03 · external_issue #14"].join("\n"));
     expect(renderStale({ stale: [], closable: [], check: [] }, ["x.md: no frontmatter"])).toBe("stale: none\nmalformed: x.md: no frontmatter");
   });
 });
@@ -463,7 +463,7 @@ describe("render", () => {
 describe("tickets.ts CLI", () => {
   function run(args: string[], o: { cwd?: string; home?: string; stdin?: string } = {}) {
     const r = Bun.spawnSync(["bun", SCRIPT, ...args], {
-      cwd: o.cwd,
+      cwd: o.cwd ?? tmp("jjx-tickets-cwd-"), // never this repo, whose own .jjx/ would leak in
       env: { ...process.env, HOME: o.home ?? tmp("jjx-tickets-home-") },
       stdin: o.stdin === undefined ? undefined : new TextEncoder().encode(o.stdin),
     });
@@ -486,19 +486,19 @@ describe("tickets.ts CLI", () => {
     expect(p1).toContain("T-01.md");
   });
 
-  test("stale --dir reports by mtime; --closed turns human_issue refs into closable lines", () => {
+  test("stale --dir reports by mtime; --closed turns external_issue refs into closable lines", () => {
     const dir = tmp();
     const now = new Date();
-    const p1 = writeTicket(dir, "T-01.md", ticketFile("T-01", { human_issue: '"#12"' }), 0, now);
+    const p1 = writeTicket(dir, "T-01.md", ticketFile("T-01", { external_issue: '"#12"' }), 0, now);
     const p2 = writeTicket(dir, "T-02.md", ticketFile("T-02"), 20, now);
 
     const first = run(["stale", "--dir", dir]);
-    expect(first.out.split("\n")).toEqual([`stale: T-02 · 20d since change · ${p2}`, "check: T-01 · human_issue #12"]);
+    expect(first.out.split("\n")).toEqual([`stale: T-02 · 20d since change · ${p2}`, "check: T-01 · external_issue #12"]);
 
     const second = run(["stale", "--dir", dir, "--closed", "#12,#99"]);
-    expect(second.out.split("\n")).toEqual([`stale: T-02 · 20d since change · ${p2}`, `closable: T-01 · human issue #12 is closed · ${p1}`]);
+    expect(second.out.split("\n")).toEqual([`stale: T-02 · 20d since change · ${p2}`, `closable: T-01 · external issue #12 is closed · ${p1}`]);
 
-    expect(run(["stale", "--dir", dir, "--days", "30"]).out).toBe("stale: none\ncheck: T-01 · human_issue #12");
+    expect(run(["stale", "--dir", dir, "--days", "30"]).out).toBe("stale: none\ncheck: T-01 · external_issue #12");
   });
 
   test("an empty dir is not an error", () => {
@@ -544,7 +544,7 @@ describe("tickets.ts CLI", () => {
     expect(bad.err).toContain("invalid issue JSON");
   });
 
-  test("the default dir is trackers.agent_dir in the primary checkout, even from a worktree", () => {
+  test("the default dir is trackers.internal.dir in the primary checkout, even from a worktree", () => {
     const base = tmp();
     const repo = join(base, "repo");
     mkdirSync(repo);
@@ -553,7 +553,7 @@ describe("tickets.ts CLI", () => {
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i");
     writeFileSync(join(repo, ".gitignore"), ".jjx/\n");
     mkdirSync(join(repo, ".jjx"));
-    writeFileSync(join(repo, ".jjx/config.toml"), `[trackers]\nagent_dir = "work/tix"\n`);
+    writeFileSync(join(repo, ".jjx/config.toml"), `[trackers.internal]\ndir = "work/tix"\n`);
     const p = writeTicket(join(repo, "work/tix"), "T-01.md", ticketFile("T-01"));
     const wt = join(base, "wt");
     expect(git("worktree", "add", "-q", wt).exitCode).toBe(0);
@@ -589,8 +589,8 @@ describe("tickets.ts CLI", () => {
   test("stale --closed qualifies bare refs with --repo, else with the origin remote of the primary checkout", () => {
     const { repo, wt, git } = repoWithWorktree();
     const dir = tmp();
-    writeTicket(dir, "T-01.md", ticketFile("T-01", { human_issue: "#12" }));
-    writeTicket(dir, "T-02.md", ticketFile("T-02", { human_issue: "other/repo#12" }));
+    writeTicket(dir, "T-01.md", ticketFile("T-01", { external_issue: "#12" }));
+    writeTicket(dir, "T-02.md", ticketFile("T-02", { external_issue: "other/repo#12" }));
     const closable = (args: string[], cwd?: string) =>
       run(["stale", "--dir", dir, ...args], { cwd })
         .out.split("\n")
@@ -618,7 +618,7 @@ describe("tickets.ts CLI", () => {
     const { wt, git } = repoWithWorktree();
     git("remote", "add", "origin", "git@github.com:o/r.git");
     const dir = tmp();
-    writeTicket(dir, "T-01.md", ticketFile("T-01", { human_issue: "#12" }));
+    writeTicket(dir, "T-01.md", ticketFile("T-01", { external_issue: "#12" }));
     const r = run(["stale", "--dir", dir, "--closed", "o/r#12", "--repo", ""], { cwd: wt });
     expect(r.code).toBe(0);
     expect(r.out).toContain("closable: T-01");
@@ -633,8 +633,56 @@ describe("tickets.ts CLI", () => {
     expect(run(["next"], { cwd: repo }).out).toBe(`next: T-01 · L1 · feature · ${p}`);
   });
 
+  // A repo whose external tracker is markdown (the bundled default), with issues in .jjx/issues.
+  function repoWithExternal() {
+    const base = tmp();
+    const repo = join(base, "repo");
+    mkdirSync(repo);
+    Bun.spawnSync(["git", "init", "-q"], { cwd: repo });
+    return { repo, issues: join(repo, ".jjx/issues"), tickets: join(repo, ".jjx/tickets") };
+  }
+
+  test("next --external reads the markdown issues folder; a level-less parent blocks but is never next", () => {
+    const { repo, issues } = repoWithExternal();
+    writeTicket(issues, "I-01.md", "---\nid: I-01\nstatus: ready\nblocked_by: []\n---\n# map parent\n");
+    writeTicket(issues, "I-02.md", ticketFile("I-02", { status: "done" }));
+    const p3 = writeTicket(issues, "I-03.md", ticketFile("I-03", { blocked_by: "[I-02]" }));
+    writeTicket(issues, "I-04.md", ticketFile("I-04", { blocked_by: "[I-01]" }));
+
+    const out = run(["next", "--external"], { cwd: repo }).out.split("\n");
+    expect(out[0]).toBe(`next: I-03 · L1 · feature · ${p3}`);
+    expect(out).toContain("blocked: I-04 · waiting on I-01 ready");
+  });
+
+  test("stale resolves external_issue against the markdown issues folder without --closed", () => {
+    const { repo, issues, tickets } = repoWithExternal();
+    writeTicket(issues, "I-01.md", ticketFile("I-01", { status: "done" }));
+    writeTicket(issues, "I-02.md", ticketFile("I-02"));
+    writeTicket(tickets, "T-01.md", ticketFile("T-01", { external_issue: "I-01" }));
+    writeTicket(tickets, "T-02.md", ticketFile("T-02", { external_issue: "I-02" }));
+    writeTicket(tickets, "T-03.md", ticketFile("T-03", { external_issue: "I-09" }));
+
+    const out = run(["stale"], { cwd: repo }).out.split("\n");
+    expect(out.some((l) => l.startsWith("closable: T-01 · external issue I-01 is closed"))).toBe(true);
+    expect(out.some((l) => l.includes("T-02"))).toBe(false);
+    expect(out).toContain("check: T-03 · external_issue I-09");
+  });
+
+  test("--external follows trackers.external.type: github reads issue JSON, linear exits 1", () => {
+    const { repo } = repoWithExternal();
+    mkdirSync(join(repo, ".jjx"), { recursive: true });
+    writeFileSync(join(repo, ".jjx/config.toml"), '[trackers.external]\ntype = "github"\n');
+    const json = JSON.stringify([{ number: 3, title: "Leaf", state: "OPEN", labels: [{ name: "L:2" }], updatedAt: "2026-01-01T00:00:00Z", body: "" }]);
+    expect(run(["next", "--external"], { cwd: repo, stdin: json }).out).toBe("next: #3 · L2 · none · Leaf");
+
+    writeFileSync(join(repo, ".jjx/config.toml"), '[trackers.external]\ntype = "linear"\n');
+    const linear = run(["next", "--external"], { cwd: repo });
+    expect(linear.code).toBe(1);
+    expect(linear.err).toContain("Linear MCP");
+  });
+
   test("bad usage exits 1 with a usage line", () => {
-    for (const args of [[], ["bogus"], ["next", "--nope"], ["stale", "--days", "x"], ["next", "--dir"]]) {
+    for (const args of [[], ["bogus"], ["next", "--nope"], ["stale", "--days", "x"], ["next", "--dir"], ["next", "--external", "--issues"]]) {
       const r = run(args);
       expect(r.code).toBe(1);
       expect(r.err).toContain("usage: bun tickets.ts");
