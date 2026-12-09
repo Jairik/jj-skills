@@ -4,7 +4,7 @@ description: Make a short silent video of subtitled slides that explains a chang
 disable-model-invocation: true
 ---
 
-`<jjx>` is the absolute path of the sibling `jjx` skill directory. If `<jjx>/scripts/config.ts`, `<jjx>/scripts/video/render.ts`, `<jjx>/scripts/video/check.ts`, `<jjx>/scripts/video/doctor.ts`, or `<jjx>/scripts/video/SCENE.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
+`<jjx>` is the absolute path of the sibling `jjx` skill directory. If `<jjx>/SKILL.md`, `<jjx>/scripts/config.ts`, `<jjx>/scripts/video/render.ts`, `<jjx>/scripts/video/check.ts`, `<jjx>/scripts/video/doctor.ts`, or `<jjx>/scripts/video/SCENE.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
 
 Argument: `before` (input: a plan or `.jjx/briefs/<slug>.md`) or `after` (input: the diff and the closing summary).
 
@@ -17,7 +17,7 @@ Argument: `before` (input: a plan or `.jjx/briefs/<slug>.md`) or `after` (input:
 
 ## Make the video
 
-Read the context note, which gives `<jjx>`, and its inputs. Run `bun <jjx>/scripts/video/doctor.ts` and stop on any `missing` line. Build the scene in the note's folder per `<jjx>/scripts/video/SCENE.md`.
+Read the context note, which gives `<jjx>`, and its inputs. Run `bun <jjx>/scripts/video/doctor.ts --skill <name>`, where `<name>` is the invoked skill's name after `visualize-this-shi-` (`ketchup`, `narrated`, or `youtube`), and stop on any `missing` line. Build the scene in the note's folder per `<jjx>/scripts/video/SCENE.md`.
 
 ### Slides
 

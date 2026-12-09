@@ -11,7 +11,9 @@
 // --external  the external tracker, by `trackers.external.type`. markdown: read `trackers.external.dir`
 //           (flat, ids `I-NN`) with the GitHub rules below: only issues with a `level` are candidates
 //           (the map parent has none), and every file's status still counts for blockers. github: the
-//           same as --issues. linear: not supported here (exit 1); the skill reads it via Linear MCP.
+//           same as --issues. linear: not supported yet (exit 1).
+//           A default (no --dir) external.dir is read from the current checkout when it exists there
+//           (committed, setup options B and C), else from the primary checkout.
 // --closed  external_issue refs the caller found closed on GitHub (`#12`, `owner/repo#12`, or an issue URL).
 //           Not needed when the external tracker is markdown: `stale` reads each `I-NN` file's status.
 // --repo    the current repo, `owner/repo`: a bare ref (`#12`, `12`) means this repo's issue. Default:
@@ -34,7 +36,7 @@
 // - Malformed ticket files are reported on `malformed:` lines and skipped; they never crash a run.
 import { existsSync, readdirSync, statSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { loadConfig, mainRoot, trackers } from "./config.ts";
+import { gitRoot, loadConfig, mainRoot, trackers } from "./config.ts";
 
 const DAY = 86_400_000;
 
@@ -393,8 +395,11 @@ if (import.meta.main) {
     // Folders are read from the primary checkout, where gitignored state lives and map-this writes,
     // so a relative `--dir` resolves against it, not the cwd.
     const root = mainRoot(process.cwd()) ?? process.cwd();
+    // External markdown issues may be committed, so the current checkout wins when it has them.
+    const here = gitRoot(process.cwd());
+    const externalDir = resolve(here && existsSync(resolve(here, tr.external.dir)) ? here : root, tr.external.dir);
     if (external) {
-      if (tr.external.type === "linear") fail("the linear external tracker has no script adapter: read it with the Linear MCP tools");
+      if (tr.external.type === "linear") fail("the linear external tracker is not supported yet");
       if (tr.external.type === "github") issues = true;
     }
 
@@ -410,7 +415,7 @@ if (import.meta.main) {
       read = { tickets: issuesToTickets(json), bad: [], missing: false };
       known = issueStatuses(json);
     } else {
-      dir = resolve(root, dir ?? (external ? tr.external.dir : tr.internal.dir));
+      dir = dir === undefined && external ? externalDir : resolve(root, dir ?? tr.internal.dir);
       read = readTickets(dir);
       if (external) ({ read, known } = externalMarkdown(read));
     }
@@ -418,7 +423,7 @@ if (import.meta.main) {
     else {
       let lookup: string[] | ClosedLookup | undefined = closed;
       if (closed === undefined && !issues && !external && tr.external.type === "markdown") {
-        lookup = markdownLookup(readTickets(resolve(root, tr.external.dir)).tickets);
+        lookup = markdownLookup(readTickets(externalDir).tickets);
       }
       // Bare refs in `--closed` and `external_issue` are qualified with the current repo: `--repo`, else origin.
       if (repo === undefined && closed !== undefined) {

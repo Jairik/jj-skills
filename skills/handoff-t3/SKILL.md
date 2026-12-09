@@ -35,7 +35,7 @@ If the arguments start with `child`, you are the child: follow **Child**. Otherw
 ## Child
 
 1. Read the message. Don't change files.
-2. Talk the question through with the user, scoped to this one question, and answer their follow-ups. Explain with the `teach` skill. Also:
+2. Talk the question through with the user, scoped to this one question, and answer their follow-ups. Also:
    - Define each term the options use, in plain words, before comparing them.
    - Prefer Mermaid diagrams and tables over walls of text; plain words, minimal jargon, without dropping any of the point.
    - Label each option's trade-offs: what it gives, what it costs, when it wins.

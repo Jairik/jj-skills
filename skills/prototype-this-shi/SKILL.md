@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Prototype This Shi
 
-`<jjx>` is the absolute path of the sibling `jjx` skill directory. If `<jjx>/scripts/config.ts` or `<jjx>/scripts/prototype-index.ts` is missing, tell the user to reinstall with `--skill '*'` and stop.
+`<jjx>` is the absolute path of the sibling `jjx` skill directory. If `<jjx>/SKILL.md`, `<jjx>/scripts/config.ts`, or `<jjx>/scripts/prototype-index.ts` is missing, tell the user to reinstall with `--skill '*'` and stop.
 
 Follow the `prototype` skill's UI branch (UI.md), with the changes below. If the question is about logic or state rather than what something looks like, use `prototype` itself and stop.
 
@@ -16,7 +16,8 @@ From the repo root, run `bun <jjx>/scripts/config.ts` for `prototype.workers` (N
 
 - **Standalone pages, not a route.** Drop the sub-shapes, the `?variant=` param and the floating bottom bar. Each variant is one HTML file with its CSS and JS inline and no network, so it opens by double-click.
 - **Workers build the variants, one each.** You write the creative brief and the switcher.
-- **N is `prototype.workers`.** Drop "Default to 3 variants". More than 5 stops being radically different and starts being noise, so say so if N is higher.
+- **N is `prototype.workers`.** Drop "Default to 3 variants" and the cap: say so if N is above 5.
+- **In `.jjx/prototypes/<slug>/`, never committed.** Drop "close to where it will actually be used" and "commit it to a throwaway branch" (`prototype` rules 1 and 6, UI.md step 6). The reply captures the answer.
 
 ## Process
 
@@ -26,9 +27,9 @@ Write the question in one line and pick a `<slug>` for it. Variants go in `.jjx/
 
 ### 2. Write the creative brief
 
-- The question, the page's purpose, and the data it has access to.
-- The project's look (styling system, real header, sidebar, density) so each variant is judged against the real surroundings. Put sample data in the brief.
-- N directions, one per worker. Each must be structurally different: different layout, different information hierarchy, different primary affordance, not just different colours.
+- The question, and what UI.md step 2 holds each variant to, written out: workers don't read UI.md.
+- The project's real surroundings (header, sidebar, density), since a standalone page has none. Put sample data in the brief.
+- N directions, one per worker.
 - Rules for every worker:
   - One file, `.jjx/prototypes/<slug>/v<k>.html`, written by that worker only. Standalone, as above.
   - `<title>` is the direction's short name. A comment at the top says it is a throwaway prototype and gives the one-line plan.
@@ -40,7 +41,7 @@ Write the question in one line and pick a `<slug>` for it. Variants go in `.jjx/
 
 Start N workers in parallel on `roles.worker`, with the Models mapping in `<jjx>/SKILL.md`. Each prompt opens with the question, then the brief, that worker's direction, and its absolute output path (the repo root plus `.jjx/prototypes/<slug>/v<k>.html`), since a worker may not start in the repo root.
 
-If two variants come out too similar, redo one with explicit "do not use a card grid" guidance. Redo any that is missing, blank, or broken.
+Redo any that is missing, blank, or broken.
 
 ### 4. Build the switcher
 
@@ -52,6 +53,6 @@ Look at each variant before you hand it over: screenshot it with the repo's `ver
 
 In T3, check `index.html` with `html_preview` (`path`: its absolute path), then show it with `html_render` (`path` the same, `title`, and `height` from the preview's `contentHeight`). Elsewhere, print its absolute path.
 
-Surface the keys and each variant's name. The interesting feedback is usually "I want the header from B with the sidebar from C", which is the actual design they want.
+Surface the keys and each variant's name.
 
 **Reply:** the variants explored, tradeoffs, your recommendation, and the folder path. Say plainly that the prototype is throwaway. Don't commit it: `.jjx/` is gitignored. The real build goes through `/jjx`.

@@ -92,9 +92,9 @@ A prototype from `.jjx/prototypes/<slug>/`: copy its HTML, and any files it load
 ## Commands
 
 ```sh
-bun <jjx>/scripts/video/doctor.ts
+bun <jjx>/scripts/video/doctor.ts --skill <ketchup|narrated|youtube>
 bun <jjx>/scripts/video/render.ts .jjx/videos/<slug>
 bun <jjx>/scripts/video/check.ts .jjx/videos/<slug>
 ```
 
-Run `doctor.ts` first and stop on any `missing` line. `render.ts` holds each slide for the words it adds (one second per three, plus a margin) or its narration, whichever is longer. `check.ts` measures the file, prints a row per slide and `PASS` or `FAIL` lines, and writes one frame per caption at chat size to `build/check/`.
+Run `doctor.ts` first with the invoked skill's name and stop on any `missing` line. `render.ts` holds each slide for the words it adds (one second per three, plus a margin) or its narration, whichever is longer. `check.ts` measures the file, prints a row per slide and `PASS` or `FAIL` lines, and writes one frame per caption at chat size to `build/check/`.

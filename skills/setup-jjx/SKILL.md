@@ -26,7 +26,7 @@ Ask **"Use these defaults?"** The answer is yes, or the sections to edit (multi-
 
 For each section the user picks, ask one round showing every key in it, with its current value as the default. Word each question so "yes" keeps that value.
 
-- **Roles** (`planner`, `orchestrator`, `reviewer`, `worker`, `explore`) are `provider/model@effort`. `reviewer` takes one model or a list (`["codex/gpt-6.2-sol@high", "antigravity/gemini-4-neon@high"]`), and every listed reviewer runs. Any role, and any reviewer in the list, may be `inherit`: the agent starts on the current thread's model and effort. Accept pasted T3 refs (`model:codex/gpt-6.2-sol`): strip `model:`, confirm the effort that provider offers, and store `provider/model@effort`.
+- **Roles** (`orchestrator`, `reviewer`, `worker`, `worker2`) are `provider/model@effort`. `reviewer` takes one model or a list (`["codex/gpt-6.2-sol@high", "antigravity/gemini-4-neon@high"]`), and every listed reviewer runs. `worker2` is the second `arena` runner; suggest a model family other than `worker`'s. Any role, and any reviewer in the list, may be `inherit`: the agent starts on the current thread's model and effort. Accept pasted T3 refs (`model:codex/gpt-6.2-sol`): strip `model:`, confirm the effort that provider offers, and store `provider/model@effort`.
 
 On a first run, the accepted values become the global file.
 
@@ -39,7 +39,7 @@ Skip this section outside a git repo. Detect each value, then show them together
   - For each command, confirm its binary exists with `command -v`. Never run a check.
   - When the repo has workspaces (`package.json` workspaces, `pnpm-workspace.yaml`, a Cargo `[workspace]`, `go.work`), checks stay at the root: use root scripts, or propose a recursive form such as `pnpm -r test`, `cargo test --workspace` or `go test ./...`.
 - **External tracker** (human-facing issues): `markdown` (default, `.jjx/issues`), `github`, or `linear`.
-  - `github` uses the `origin` remote. Ask for `repo = "owner/name"` only when there is no GitHub origin.
+  - `github` uses the `origin` remote. With no GitHub origin, say so and keep `markdown`.
   - For `linear`, list the teams and projects with the Linear MCP tools and have the user pick one, stored as `team` and `project`. With no Linear tools, say so and keep `markdown`.
   - Never ask about the internal tracker (agent-facing tickets): it is `markdown`. If the user asks for GitHub or Linear there, say it isn't supported yet and invite them to file an issue at https://github.com/Jairik/jj-skills/issues.
 - **Risk.**
@@ -92,8 +92,8 @@ Never edit `AGENTS.md` or `CLAUDE.md`, and never create tracker labels: `map-thi
 
 Show section 2's block with each value's source, then ask only about:
 
-- keys in `<jjx>/templates/config.toml` that no user file sets yet (new since the last setup),
+- keys in `<jjx>/templates/config.toml` that no user file sets yet (new since the last setup), except `[trackers.internal]`,
 - detected repo values that differ from the stored ones (for example, a new `test` script),
 - ✗ models.
 
-Keep everything else. If none of these apply, say the config is current and show section 6. With `--defaults`, accept every proposed value. Then write as in section 5 and set `schema` to the current one.
+Then ask whether to edit any section or change the commit option (default no); on yes, run that section, or section 4. Keep everything else. If nothing changed, say the config is current and show section 6. With `--defaults`, accept every proposed value. Then write as in section 5 and set `schema` to the current one.

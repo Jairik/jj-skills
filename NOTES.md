@@ -16,7 +16,7 @@ Prior-session briefs are inspiration only.
 ## Cross-cutting rules (confirmed)
 
 - **Pause before anything irreversible, at every level.** Source: pstack `autonomous-run` / `principle-never-block-on-the-human` ("surface only irreversible actions…"). Reversible work never waits on the human.
-- **Closing summary at L1–L3** (scannable, ≤5 lines): goal · planned/actual verification · blast radius · side effects.
+- **Closing summary at every level** (scannable, ≤5 lines; brief at L0): goal · planned/actual verification · blast radius · side effects.
 - **Assumptions are always printed**, even when the agent continues without approval.
 - **Worktrees by default at L1+** unless one is specified. **L0 works in place** unless the user asks for a worktree.
 - **Agent tickets and the jjx config are gitignored.**
@@ -30,7 +30,7 @@ Confirmed: suite name **`jjx`**. The entry skill shares the name (`/jjx <task>`)
 - Reads only the playbook **index** (one `when:` line each), never every body.
 - If the task is bigger than L3, recommends `map-this`.
 - Level pick: L0–L1 announce one line (`→ L1 · bug-fix · reason`) and continue; L2–L3 go straight to grilling, whose first round confirms the level.
-- If no config exists for the repo, runs `setup-jjx` first.
+- If no config exists at all, runs `setup-jjx` first. A global config alone is enough; repo setup is optional.
 
 `classify` (confirmed, separate skill): only classifies (level + playbook + reason), then asks whether to continue with `/jjx`.
 
@@ -46,10 +46,10 @@ Confirmed: suite name **`jjx`**. The entry skill shares the name (`/jjx <task>`)
 | Execute | self | self (subagent optional) | 1 worker per ticket | swarm; arena optional |
 | Review | deslop post-check | trigger-based brief review | 1 frontier reviewer at end | full pstack loop; interrogate N |
 | Verify | routine checks | ≥1 behavior check (enforced) | ticket checks re-run + end-to-end smoke (enforced) | independent verifier, gate stays closed (see ladder) |
-| Closing summary | — | yes | yes | yes |
+| Closing summary | brief | yes | yes | yes |
 
 ### L0
-Single agent, ponytail on. Confirmed: deslop is part of L0 as a **post-check** (diff over a size threshold), not loaded up front. `/jjx` can route straight into it.
+Single agent (ponytail is on at every level). Confirmed: deslop is part of L0 as a **post-check** (diff over a size threshold), not loaded up front. `/jjx` can route straight into it.
 
 ### L1
 1. **Shared-understanding check** = pstack `in-your-own-words` + assumptions: "Here's what I think you want, based on these assumptions. Agree?" 2–3 sentences.
@@ -290,7 +290,7 @@ Workers write `.jjx/prototypes/<slug>/v1..vN.html`; orchestrator builds `index.h
 
 ## Models (confirmed)
 
-Defaults: Opus (planner/orchestrator/reviewer, high), Sonnet (worker), Haiku (explore/trivial). If a repo has no config, the user is asked to configure via `setup-jjx`.
+Defaults: Opus (orchestrator/reviewer, high), Sonnet (worker). `worker2` (Opus) is the second `arena` runner. `arena` and `interrogate` take their seats from jjx roles, not `pstack-models.md`: runners `worker`, `worker2`, then reviewers; judge the first reviewer from another family than the orchestrator; adversaries the reviewer list. The plan names each seat's model. With no config at all, the user is asked to configure via `setup-jjx`.
 
 T3 facts (from `orchestrator_capabilities`): T3 can delegate across providers. Each provider names its effort option differently: Claude `effort`, Codex `reasoningEffort`, OpenCode `variant`, Antigravity `thought_level`. So jjx stores `provider/model@effort` and maps the effort key per provider.
 `provider/model` matches T3's composer syntax (`model:codex/gpt-6.2-sol`). `setup-jjx` accepts a pasted `model:` reference and strips the prefix.
@@ -315,7 +315,7 @@ Any role may be `inherit`: the agent starts on the current thread's own model an
 
 ```jsonc
 {
-  "roles": { "planner": "…@high", "orchestrator": "…@high", "worker": "…", "reviewer": ["…@high", "…@high"], "explore": "…" },
+  "roles": { "orchestrator": "…@high", "worker": "…", "worker2": "…", "reviewer": ["…@high", "…@high"] },
   "levels": { "0": { "deslop_lines": 40 }, "2": { "grill": "adaptive" }, "3": { "grill": "thorough", "interrogate": 2 } },
   "risk": { "sensitive": ["**/migrations/**", "**/auth/**"], "max_files": 5, "max_lines": 200 },
   "checks": { "test": "pnpm test", "typecheck": "pnpm tsc --noEmit" },
@@ -335,6 +335,8 @@ A script resolves the config for the chosen level and prints only that slice.
 - Suite name: **`jjx`** (avoids Jujutsu's `jj`/`.jj/`). Entry skill = `/jjx`.
 - Config format: **TOML**.
 - Risk-trigger table above: **confirmed** as defaults.
+- **Ticket worktrees (confirmed, 2026-12-09):** speed first, as pstack does. Every unblocked ticket runs at once in its own worktree and branch, commits there, and is squash-merged into `jjx/<slug>` once its checks (and the L3 verifier) pass. Conflicts are resolved at merge.
+- **Minimal code (confirmed, 2026-12-09):** `ponytail` is a standing rule at every level, not just L0. L2–L3 worker briefs also carry `principle-subtract-before-you-add`.
 
 ## setup-jjx redesign (in progress, 2026-12-08)
 

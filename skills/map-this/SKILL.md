@@ -4,7 +4,7 @@ description: Map work too big for L3 as decision tickets in the internal tracker
 disable-model-invocation: true
 ---
 
-`<jjx>` is the absolute path of the sibling `jjx` skill directory. If `<jjx>/scripts/config.ts`, `<jjx>/playbooks/INDEX.md`, or `<jjx>/templates/ticket.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
+`<jjx>` is the absolute path of the sibling `jjx` skill directory. If `<jjx>/SKILL.md`, `<jjx>/scripts/config.ts`, `<jjx>/playbooks/INDEX.md`, or `<jjx>/templates/ticket.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
 
 From the repo root, run `bun <jjx>/scripts/config.ts` for `trackers.external`, `trackers.internal.dir`, and `roles`. On exit 2, tell the user to run `/setup-jjx` and stop.
 
@@ -156,7 +156,7 @@ The actionable part of the map goes to the external tracker (`trackers.external.
 2. **Show the full map and ask.** In one message: the parent issue's title (from the map's Destination) and body (the map body), then a table of the leaves (title, level, playbook, blocked by) and each leaf's body. Creating issues is outward-facing: create nothing until the user says yes. The `T-NN.md` files are gitignored, so in the body keep each decision's name and gist and drop the file links, and drop **Not yet specified** and **Out of scope** when empty.
 3. **Create in the external tracker.**
 
-   If `trackers.external.type` is `markdown`, write files to `trackers.external.dir` (in the primary checkout), a flat folder whose ids `I-NN` count up across every map. The parent is an `I-NN.md` with the ticket frontmatter but no `level` or `playbook` (so it is never offered as next) and the map body. Each leaf becomes the next unused `I-NN.md`: its `blocked_by` rewritten to `I-NN` ids, and a `Part of I-NN` line under its title. Labels have no markdown form: `level` and `playbook` are the frontmatter fields.
+   If `trackers.external.type` is `markdown`, write files to `trackers.external.dir` (in the current checkout when the repo commits jjx config, `setup-jjx` option B or C; else in the primary checkout), a flat folder whose ids `I-NN` count up across every map. The parent is an `I-NN.md` with the ticket frontmatter but no `level` or `playbook` (so it is never offered as next) and the map body. Each leaf becomes the next unused `I-NN.md`: its `blocked_by` rewritten to `I-NN` ids, and a `Part of I-NN` line under its title. Labels have no markdown form: `level` and `playbook` are the frontmatter fields.
 
    If it is `github`: one parent "map" issue, one **native sub-issue** per leaf, each labelled `L:<n>` and `playbook:<name>` (no playbook label when `none`; create a missing label first). Create every issue first, then wire in a **second pass**: attach sub-issues, set native blocking, and write cross-references with real ids (a placeholder `#<n>` auto-links to an unrelated issue).
 

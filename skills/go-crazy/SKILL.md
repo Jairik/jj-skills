@@ -10,16 +10,15 @@ disable-model-invocation: true
 
 ## 1. Set up
 
-1. Run `bun <jjx>/scripts/config.ts`. On exit 2, follow the sibling `setup-jjx` skill first, then resume.
-2. Work in a new git worktree on branch `jjx/<slug>` unless one is specified. If the specified worktree has uncommitted changes, start a new worktree from its HEAD instead and say so in the report. Note the starting commit.
-3. Follow `## 1. Classify` in `<jjx>/SKILL.md`. A task that picks below L2 runs at L2: that is the floor. When it applies, announce `→ L2` and name the picked level in the reason.
+1. Work in a new git worktree on branch `jjx/<slug>` unless one is specified. If the specified worktree has uncommitted changes, start a new worktree from its HEAD instead and say so in the report. Note the starting commit.
+2. Follow `## 1. Classify` in `<jjx>/SKILL.md`. When its config check exits 2, follow the sibling `setup-jjx` skill with `--defaults`, asking nothing. A task that picks below L2 runs at L2: that is the floor. When it applies, announce `→ L2` and name the picked level in the reason.
 
 ## 2. Plan
 
 Follow steps 1–3 of `### L2–L3` in `<jjx>/SKILL.md`, with these changes:
 
 - In step 1, skip its two sentences about the level, and replace "Call the `grilling` skill, at depth `levels.<N>.grill`" with: ask the user nothing. Answer each question that depth would ask from the code; where the code can't answer, pick the answer and tag it `guess`.
-- In step 2, write `Finish` as: commit on `jjx/<slug>`; push only as **Irreversible actions** says.
+- In step 2, write `Finish` as: each finished ticket squash-merged into `jjx/<slug>`; push only as **Irreversible actions** says.
 
 Skip step 4 ("Get approval") and step 5 ("Hand off"). Print `<jjx>/templates/plan.md`, filled in as step 4 says but without its closing line, then carry on in this thread.
 
@@ -30,11 +29,10 @@ Follow `<jjx>/orchestrate.md` in this thread, in the worktree, on the brief you 
 | `orchestrate.md` says | Here |
 |---|---|
 | "if it and a ticket disagree, ask the user" | Follow the brief and log the choice as a `guess`. |
-| "After three fix rounds on one ticket, set it `stuck` and ask the user." | Set it `stuck`. Discard its uncommitted changes (its files only) and note what was tried in its `## Evidence`. Set each ticket it blocks, directly or through another, to `skipped` and write `skipped (blocked by T-n)` under its `## Evidence`. Keep running the independent tickets. |
+| "After three fix rounds on one ticket, set it `stuck` and ask the user." | Set it `stuck`. Leave it unmerged, remove its worktree but keep its branch, and note what was tried in its `## Evidence`. Set each ticket it blocks, directly or through another, to `skipped` and write `skipped (blocked by T-n)` under its `## Evidence`. Keep running the independent tickets. |
 | "If a step needs more, show the new count and ask." | Note the new count in the report and carry on. |
-| "`failed` blocks done. So do `unable` and `not run`" and "keep done closed" | A ticket whose work finished ends `done` with its `unable` and `not run` checks in its `## Evidence`; a `failed` check gets fix rounds first and ends the ticket `stuck` when they run out. Run-level results (the smoke run, each final reviewer) go in the report's Verification as `all` rows, which may be `failed`, `unable`, `not run`, or `BLOCKED: independent review`. List anything not `passed` in the report's "Stuck and skipped" section as keeping done closed, and keep going. This replaces the done rule under "Every level" in `<jjx>/SKILL.md`; the run still reports done as closed. |
+| "Every level"'s done rule ("A `failed` check blocks done…") and "keep done closed" | A ticket whose work finished ends `done` with its `unable` and `not run` checks in its `## Evidence`; a `failed` check gets fix rounds first and ends the ticket `stuck` when they run out. Run-level results (the smoke run, each final reviewer) go in the report's Verification as `all` rows, which may be `failed`, `unable`, `not run`, or `BLOCKED: independent review`. List anything not `passed` in the report's "Stuck and skipped" section as keeping done closed, and keep going. This replaces the done rule under "Every level" in `<jjx>/SKILL.md`; the run still reports done as closed. |
 
-Commit each finished ticket on `jjx/<slug>`, as the brief's `Finish` says, adding only that ticket's files.
 
 ## 4. Report
 

@@ -10,6 +10,8 @@ Run from the repo root. The next ticket is the one with `status: ready`, every `
 
 The internal tracker reads the top-level tickets in `trackers.internal.dir`. To work through a `map-this` map, run this skill with `--dir <internal.dir>/<slug>` (its decision tickets) or `--dir <internal.dir>/<slug>/leaves` (its drafted leaves) and pass it on to the script; each folder has its own ids.
 
+Run `bun <jjx>/scripts/config.ts`. On exit 2, follow the sibling `setup-jjx` skill first, then resume.
+
 ## 1. Find it
 
 | Tracker | Command |
@@ -35,6 +37,6 @@ Otherwise show the ticket: read the file at the printed path, or the issue with 
 
 If the ticket has a `type` (a `map-this` decision ticket), ask "continue with `/map-this`?" If yes, check it is still next (below), then follow the sibling `map-this` skill's `### Work through the map` on this ticket, in its map. Do not use `/jjx`: a decision ticket has no stored level or playbook.
 
-Otherwise ask "start with `/jjx`?" If yes, check it is still next (below), then follow the sibling `jjx` skill on the ticket at the level and playbook it stores. In `## 1. Classify`, keep the stored level and playbook instead of reclassifying, but still load the config and any project playbooks.
+Otherwise ask "start with `/jjx`?" If yes, check it is still next (below), then follow the sibling `jjx` skill on the ticket at the level and playbook it stores. In `## 1. Classify`, keep the stored level and playbook instead of reclassifying, but still load the config and any project playbooks. For a markdown ticket, put `Source ticket: <absolute path to the ticket>` in the prompt you hand to `/jjx`.
 
 **Check it is still next.** Another session may claim the ticket while the user decides. Before handing off, run section 1's command again (for an external `github` tracker, refetch the issue and its blockers) and reread the ticket. Confirm it is still `ready` and unblocked. If not, say so and show the new next ticket instead (section 2). If it is, claim a markdown ticket by setting its `status` to `in-progress` before you hand off.

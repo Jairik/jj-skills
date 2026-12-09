@@ -14,7 +14,6 @@ Add `-a '*'` to any `npx skills add` command to target every installed agent. Fo
 | `grilling` | `mattpocock/skills` | `npx skills add mattpocock/skills -s grilling -g` |
 | `sharpen` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s sharpen -g` |
 | `how` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s how -g` |
-| `teach` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s teach -g` |
 | `why` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s why -g` |
 | `architect` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s architect -g` |
 | `unslop` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s unslop -g` |
@@ -24,7 +23,6 @@ Add `-a '*'` to any `npx skills add` command to target every installed agent. Fo
 | `arena` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s arena -g` |
 | `swarm` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s swarm -g` |
 | `technical-writing` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s technical-writing -g` |
-| `no-prose` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s no-prose -g` |
 | `benchmark-checklist` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s benchmark-checklist -g` |
 | `maintain-formal-verification-skill` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s maintain-formal-verification-skill -g` |
 | `show-me-your-work` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s show-me-your-work -g` |
@@ -44,6 +42,8 @@ Add `-a '*'` to any `npx skills add` command to target every installed agent. Fo
 | `principle-redesign-from-first-principles` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s principle-redesign-from-first-principles -g` |
 | `principle-separate-before-serializing-shared-state` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s principle-separate-before-serializing-shared-state -g` |
 | `principle-subtract-before-you-add` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s principle-subtract-before-you-add -g` |
+| `principle-sequence-verifiable-units` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s principle-sequence-verifiable-units -g` |
+| `principle-exhaust-the-design-space` | `michael-denyer/pstack-claude` | `npx skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills -s principle-exhaust-the-design-space -g` |
 | `prototype` | `mattpocock/skills` | `npx skills add mattpocock/skills -s prototype -g` |
 | `domain-modeling` | `mattpocock/skills` | `npx skills add mattpocock/skills -s domain-modeling -g` |
 | `research` | `mattpocock/skills` | `npx skills add mattpocock/skills -s research -g` |

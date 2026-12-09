@@ -7,7 +7,7 @@
 <What changes for the user, and why, in one or two sentences.>
 
 **Agents:** <planned> planned · ceiling <n> <!-- L3 -->
-**Finish:** <what happens at the end, e.g. one commit per ticket on `jjx/<slug>`, no push>
+**Finish:** <what happens at the end, e.g. tickets squash-merged into `jjx/<slug>`, one commit each, no push>
 
 ## Assumptions
 
@@ -38,11 +38,11 @@
 | Role | Model | Agents |
 |---|---|---|
 | orchestrator | `<provider/model@effort>` | 1 |
-| worker | `<provider/model@effort>` | <tickets> |
+| worker | `<provider/model@effort>` | <tickets not marked for arena> |
 | verifier | `<roles.worker>` | <tickets> <!-- L3 --> |
 | reviewer | `<provider/model@effort>` | 1 <!-- one row per reviewer --> |
-| explore | `<provider/model@effort>` | as needed |
-| arena | `<runners' model>` · judge `<model>` | <runners × tickets> + <judges> <!-- L3, when a ticket is marked --> |
-| interrogate | `<provider/model@effort>` | <adversaries> <!-- L3, when contested --> |
+| arena runners | `<model>`, `<model>`, `<model>` | <runners × arena tickets> <!-- L3, when a ticket is marked; one model per seat --> |
+| arena judge | `<model>` | <arena tickets> <!-- L3, when a ticket is marked --> |
+| interrogate | `<model>`, `<model>` | <adversaries> <!-- L3, when contested; one model per seat --> |
 
 Reply **go** to hand off, or say what to change.

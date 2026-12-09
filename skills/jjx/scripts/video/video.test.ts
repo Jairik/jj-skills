@@ -349,3 +349,17 @@ test.skipIf(!hasVoice)("an element with data-cue appears when its sentence start
   expect(r.out).toContain("PASS");
   expect(r.code).toBe(0);
 }, 180_000);
+
+test("doctor --skill checks only that skill's tools", () => {
+  const doctor = (...args: string[]) => {
+    const r = Bun.spawnSync(["bun", join(import.meta.dir, "doctor.ts"), ...args], { env: { ...process.env, HOME: base, JJX_KOKORO_DIR: base } });
+    return { code: r.exitCode, out: r.stdout.toString() + r.stderr.toString() };
+  };
+  const ketchup = doctor("--skill", "ketchup").out;
+  expect(ketchup).not.toMatch(/uv \(|kokoro|mermaid/);
+  const narrated = doctor("--skill", "narrated").out;
+  expect(narrated).toContain("missing kokoro model");
+  expect(narrated).not.toContain("mermaid");
+  expect(doctor("--skill", "youtube").out).toContain("missing mermaid");
+  for (const bad of [["--skill"], ["--skill", "bogus"], ["--nope", "ketchup"]]) expect(doctor(...bad)).toMatchObject({ code: 1 });
+});

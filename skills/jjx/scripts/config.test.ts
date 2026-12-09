@@ -68,7 +68,7 @@ describe("config.ts", () => {
       `
 [roles]
 worker = "codex/gpt-5@medium"
-planner = "claudeAgent/claude-opus-5-5@max"
+reviewer = "claudeAgent/claude-opus-5-5@max"
 
 [levels.0]
 deslop_lines = 60
@@ -100,7 +100,7 @@ max_files = 10
     const lines = res.stdout.split("\n");
 
     expect(lines).toContain('roles.orchestrator = "claudeAgent/claude-opus-5-5@high"  # bundled');
-    expect(lines).toContain('roles.planner = "claudeAgent/claude-opus-5-5@max"  # global');
+    expect(lines).toContain('roles.reviewer = "claudeAgent/claude-opus-5-5@max"  # global');
     expect(lines).toContain('roles.worker = "claudeAgent/claude-sonnet-5-5@low"  # repo');
     expect(lines).toContain("levels.0.deslop_lines = 60  # global");
     expect(lines).toContain('checks.test = "bun test"  # repo');

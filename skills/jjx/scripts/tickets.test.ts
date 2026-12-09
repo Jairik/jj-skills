@@ -668,6 +668,14 @@ describe("tickets.ts CLI", () => {
     expect(out).toContain("check: T-03 · external_issue I-09");
   });
 
+  test("external markdown issues are read from the current worktree first, then the primary checkout", () => {
+    const { repo, wt } = repoWithWorktree();
+    const main = writeTicket(join(repo, ".jjx/issues"), "I-01.md", ticketFile("I-01"));
+    expect(run(["next", "--external"], { cwd: wt }).out).toBe(`next: I-01 · L1 · feature · ${main}`);
+    const here = writeTicket(join(wt, ".jjx/issues"), "I-02.md", ticketFile("I-02"));
+    expect(run(["next", "--external"], { cwd: wt }).out).toBe(`next: I-02 · L1 · feature · ${here}`);
+  });
+
   test("--external follows trackers.external.type: github reads issue JSON, linear exits 1", () => {
     const { repo } = repoWithExternal();
     mkdirSync(join(repo, ".jjx"), { recursive: true });
@@ -678,7 +686,7 @@ describe("tickets.ts CLI", () => {
     writeFileSync(join(repo, ".jjx/config.toml"), '[trackers.external]\ntype = "linear"\n');
     const linear = run(["next", "--external"], { cwd: repo });
     expect(linear.code).toBe(1);
-    expect(linear.err).toContain("Linear MCP");
+    expect(linear.err).toContain("not supported yet");
   });
 
   test("bad usage exits 1 with a usage line", () => {

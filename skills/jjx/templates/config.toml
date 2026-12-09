@@ -1,9 +1,8 @@
 [roles]          # provider/model@effort: a T3 composer reference without "model:"; provider is the T3 provider id (claudeAgent, codex, opencode, antigravity). Any role may be "inherit": the agent starts on the current thread's own model and effort
-planner = "claudeAgent/claude-opus-5-5@high"
 orchestrator = "claudeAgent/claude-opus-5-5@high"
 reviewer = "claudeAgent/claude-opus-5-5@high"   # one model, or a list: every listed reviewer runs
 worker = "claudeAgent/claude-sonnet-5-5@high"
-explore = "claudeAgent/claude-haiku-5-5@medium"
+worker2 = "claudeAgent/claude-opus-5-5@high"   # second arena runner, ideally another model family
 
 [levels.0]
 deslop_lines = 40
@@ -29,9 +28,8 @@ max_files = 5
 max_lines = 200
 
 [trackers.external]        # human-facing issues
-type = "markdown"          # markdown | github | linear
+type = "markdown"          # markdown | github (uses the origin remote) | linear
 dir = ".jjx/issues"        # markdown only: one flat folder, ids I-01, I-02, ...
-# repo = "owner/name"      # github only; default: the origin remote
 # team = ""                # linear only
 # project = ""             # linear only
 

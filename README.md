@@ -6,7 +6,7 @@ A small, harness-agnostic skill suite for coding agents (T3 Code, Claude Code, C
 
 | Skill | What it does |
 |---|---|
-| `jjx` | Picks a level (L0–L3) and playbook for a task. Runs L0–L1 inline with risk checks and a 4-line summary. L2–L3 plan (grill, brief, tickets, your approval) and hand off to an orchestrator thread. |
+| `jjx` | Picks a level (L0–L3) and playbook for a task. Runs L0–L1 inline (L1 with risk checks), each ending with a 4-line summary. L2–L3 plan (grill, brief, tickets, your approval) and hand off to an orchestrator thread. |
 | `classify` | Classifies a task by level and playbook only, then asks whether to continue with `/jjx`. |
 | `setup-jjx` | Confirms global defaults (`~/.config/jjx/config.toml`), then detects this repo's checks, external tracker, and risk globs, and asks whether to commit the repo config. |
 | `break-this-shi` | Splits a plan, spec, or conversation into best-guess tracer-bullet tickets, without grilling. |
