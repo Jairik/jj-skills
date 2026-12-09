@@ -15,7 +15,7 @@ A small, harness-agnostic skill suite for coding agents (T3 Code, Claude Code, C
 | `get-next-ticket` | Shows the next ready, unblocked ticket (lowest id) and asks whether to start it with `/jjx` at its stored level. Agent tracker by default, `--human` for GitHub. |
 | `look-for-stale-tickets` | Reports tickets with no change in 14 days or whose linked human issue is closed. Only reports; closing asks first. |
 | `braindump` | Turns a ramble into a numbered table of actionable items (suggested level, one-line prompt), then launches a T3 thread running `/jjx` for each pick. Non-actionable notes are parked. |
-| `explain-this` | Explains one open question from the grill in its own interactive thread, then sends a 5-line decision note back to the parent. Falls back to a subagent outside T3. |
+| `handoff-t3` | Takes one open question from the grill into its own T3 thread to talk it through, then sends a 5-line decision note back to the parent when you say so. T3 only. |
 | `prototype-this-shi` | Fans a UI idea out to N workers (default 5) as standalone HTML variants in one viewer with tabs and keys. Calls Matt's `prototype`. |
 | `review-pr` | Reviews PR #N with one or more models (`--pr`, `--models`, `review.template`), merged into `.jjx/reviews/pr-<n>.md`. Posting asks first. From pstack's `thermo-nuclear-review` and Matt's `code-review`. |
 | `visualize-this-shi-ketchup` | Short silent video of subtitled slides explaining a change, `before` or `after`. Experimental. |

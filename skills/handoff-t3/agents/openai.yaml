@@ -1,0 +1,5 @@
+interface:
+  display_name: "Handoff T3"
+  short_description: "Talk one grilling question through in a T3 thread, then send back a decision note"
+policy:
+  allow_implicit_invocation: false
