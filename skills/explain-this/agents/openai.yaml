@@ -1,5 +1,0 @@
-interface:
-  display_name: "Explain This"
-  short_description: "Explain one open question in a child thread, then send back a decision note"
-policy:
-  allow_implicit_invocation: false
