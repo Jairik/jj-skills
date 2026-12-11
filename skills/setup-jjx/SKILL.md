@@ -1,6 +1,6 @@
 ---
 name: setup-jjx
-description: Set up jjx: confirm the global defaults (role models, levels, risk, prototype, review), detect and confirm this repo's settings (checks, external tracker, risk globs), choose whether to commit the config, then write it. Re-runs ask only about what changed. Use for /setup-jjx.
+description: "Set up jjx: confirm the global defaults (role models, levels, risk, prototype, review), detect and confirm this repo's settings (checks, external tracker, risk globs), choose whether to commit the config, then write it. Re-runs ask only about what changed. Use for /setup-jjx."
 disable-model-invocation: true
 ---
 
