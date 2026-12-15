@@ -249,7 +249,8 @@ export async function launch(bin: string, timeout = 30_000): Promise<Browser> {
           mkdirSync(join(outDir, String(k)), { recursive: true });
           for (let f = 0; f < frames; f++) {
             await evaluate(sessionId, `__jjx.seek(${Math.min(f / fps, animSeconds) * 1000})`);
-            const { data } = await send("Page.captureScreenshot", { format: "png" }, sessionId);
+            // These PNGs are transient, so favor capture speed over compression.
+            const { data } = await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true }, sessionId);
             writeFileSync(join(outDir, String(k), `${String(f).padStart(4, "0")}.png`), Buffer.from(data, "base64"));
           }
           // An <img>'s words aren't text, so a screenshot never counts toward the hold.

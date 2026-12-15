@@ -85,4 +85,10 @@ EOF
 
 `tts.py` checks the same Kokoro sums before it loads the model. The renderer allows no network, so slides load this copy of Mermaid (see `<jjx>/scripts/video/SCENE.md`).
 
-The first narrated render has `uv` fetch `kokoro-onnx` (with its own eSpeak NG) and, if needed, a Python 3.11–3.13 into uv's cache. Kokoro runs on the CPU. Set `JJX_KOKORO_DIR` to keep the model elsewhere.
+The first CPU narration has `uv` fetch `kokoro-onnx` (with its own eSpeak NG) and, if needed, Python 3.11–3.13 into uv's cache. Set `JJX_KOKORO_DIR` to keep the model elsewhere.
+
+### Optional NVIDIA acceleration
+
+On Linux x86-64 with a working NVIDIA driver and CUDA 13 libraries, run `sh <jjx>/scripts/video/setup-cuda.sh` once for Kokoro. Use a recent `uv` with `uv pip install --excludes` support. This creates an isolated Python 3.12 environment under `~/.cache/jjx/kokoro-cuda`. The GPU wheels can require over a gigabyte of disk space. The CPU path remains available.
+
+The renderer tries FFmpeg's `h264_nvenc` independently when it detects NVIDIA hardware or `nvidia-smi`. Hardware encoding can increase file size. Failed GPU stages retry on the CPU. Set `JJX_VIDEO_GPU=0` for CPU synthesis and libx264. Existing narration clips are reused across devices. The render log identifies the encoder and, when synthesizing new clips, the Kokoro provider.

@@ -1,6 +1,6 @@
 // End to end: render.ts + check.ts on tiny scenes. Skipped when Chromium/ffmpeg (or Kokoro) are missing.
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -14,8 +14,8 @@ const hasVoice = hasRenderer && !!Bun.which("uv") && existsSync(join(kokoro, "ko
 const base = mkdtempSync(join(tmpdir(), "jjx-video-test-"));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 
-const run = (script: string, dir: string) => {
-  const r = Bun.spawnSync(["bun", join(import.meta.dir, script), dir]);
+const run = (script: string, dir: string, env = process.env, args: string[] = []) => {
+  const r = Bun.spawnSync(["bun", join(import.meta.dir, script), dir, ...args], { env });
   return { code: r.exitCode, out: r.stdout.toString() + r.stderr.toString() };
 };
 const ffmpeg = (...args: string[]) => {
@@ -48,6 +48,7 @@ test.skipIf(!hasRenderer)("a rendered silent video passes the check, and a short
   expect(ok.out).toContain("PASS");
   expect(ok.code).toBe(0);
   expect(existsSync(join(dir, "build/check/s02-1.png"))).toBe(true);
+  expect(existsSync(join(dir, "build/check/contact.png"))).toBe(true);
 
   const m = manifest(dir);
   m.slides[0].added = 60; // pretend slide 1 adds 60 words: needs 20 s
@@ -135,6 +136,30 @@ test.skipIf(!hasRenderer)("layout slides render and pass the check; a layout's i
   (slides[2] as any).columns[1].src = "../secret.png";
   writeFileSync(join(dir, "scene.json"), JSON.stringify({ slides }));
   expect(run("render.ts", dir).out).toContain("image outside the scene folder: ../secret.png");
+}, 60_000);
+
+test.skipIf(!hasRenderer)("a changed screenshot is recaptured and saturated edges match the encoded hold", () => {
+  const dir = join(base, "screenshot-change");
+  mkdirSync(dir);
+  const slides = [
+    { layout: "title", title: "A stable title", subtitle: "Stable." },
+    { layout: "columns", columns: [{ src: "screen.png" }], subtitle: "A real screen." },
+    { html: "custom.html", subtitle: "A custom slide." },
+  ];
+  writeFileSync(join(dir, "scene.json"), JSON.stringify({ slides }));
+  const render = (color: string) => {
+    // Replace both assets in place while keeping the scene and filenames unchanged.
+    ffmpeg("-f", "lavfi", "-i", `color=c=${color}:s=640x360`, "-frames:v", "1", join(dir, "screen.png"));
+    writeFileSync(join(dir, "custom.html"), `<body><div class="box">${color} capture</div></body>`);
+    expect(run("render.ts", dir).code).toBe(0);
+    expect(run("check.ts", dir).out).toContain("PASS");
+    return manifest(dir).slides.map(({ still }: { still: string }) => Bun.hash(readFileSync(join(dir, "build", still))));
+  };
+  const first = render("red");
+  const next = render("green");
+  expect(first[0]).toBe(next[0]);
+  expect(first[1]).not.toBe(next[1]);
+  expect(first[2]).not.toBe(next[2]);
 }, 60_000);
 
 test("render writes nothing through a link out of the scene folder", () => {
@@ -349,6 +374,149 @@ test.skipIf(!hasVoice)("an element with data-cue appears when its sentence start
   expect(r.out).toContain("PASS");
   expect(r.code).toBe(0);
 }, 180_000);
+
+test.skipIf(!hasVoice)("layout narration groups duplicate reveals, retries on CPU and reuses complete clips", () => {
+  const dir = join(base, "layout-voice");
+  const build = join(dir, "build");
+  const bin = join(dir, ".cache/jjx/kokoro-cuda/bin");
+  mkdirSync(bin, { recursive: true });
+  const slides = [{ layout: "columns", narration: "Start here. Look closer. Now we are done.", columns: [
+    { text: "start" }, { text: "done", cue: 3, badge: { text: "ready", cue: 3 } },
+  ] }];
+  writeFileSync(join(dir, "scene.json"), JSON.stringify({ slides }));
+  // Simulate a broken GPU environment and driver, regardless of the host's hardware.
+  const fake = (name: string, body: string) => {
+    const file = join(bin, name);
+    writeFileSync(file, `#!/bin/sh\n${body}\n`);
+    chmodSync(file, 0o755);
+  };
+  const ff = Bun.which("ffmpeg");
+  fake("python", "exit 1");
+  fake("nvidia-smi", "exit 0");
+  fake("ffmpeg", `case " $* " in *" h264_nvenc "*) exit 1;; esac\nexec "${ff}" "$@"`);
+  const env = { ...process.env, HOME: dir, JJX_KOKORO_DIR: kokoro, JJX_CHROMIUM: chromium ?? "",
+    JJX_VIDEO_GPU: "1", PATH: `${bin}:${process.env.PATH}`, UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? join(homedir(), ".cache/uv"),
+    UV_PYTHON_INSTALL_DIR: process.env.UV_PYTHON_INSTALL_DIR ?? join(homedir(), ".local/share/uv/python") };
+  const first = run("render.ts", dir, env);
+  expect(first.out).toContain("retrying on CPU");
+  expect(first.out).toContain("retrying with libx264");
+  expect(first.code).toBe(0);
+  const parts = manifest(dir).slides;
+  expect(parts.map((p: { label: string }) => p.label)).toEqual(["1", "1.3"]);
+  expect(parts[0].cues).toHaveLength(2);
+  expect(run("check.ts", dir).out).toContain("PASS");
+  const pixels = (name: string) => ffmpeg("-i", join(build, "check", name), "-f", "rawvideo", "-pix_fmt", "rgb24", "-");
+  expect(pixels("contact.png").equals(pixels("s01.3-1.png"))).toBe(true);
+  const cached = run("render.ts", dir, { ...env, JJX_VIDEO_GPU: "0" });
+  expect(cached.code).toBe(0);
+  expect(cached.out).toContain("encoder: libx264");
+  expect(cached.out).not.toMatch(/Kokoro:|retrying/);
+
+  // Losing one WAV should regenerate just that clip even when its cue file survived.
+  const job = () => JSON.parse(readFileSync(join(build, "tts-job.json"), "utf8"));
+  const lost = job().items[0];
+  rmSync(lost.out);
+  expect(run("render.ts", dir, { ...env, JJX_VIDEO_GPU: "0" }).code).toBe(0);
+  expect(job().items).toEqual([lost]);
+  expect(existsSync(lost.out)).toBe(true);
+}, 180_000);
+
+test.skipIf(!hasVoice)("a random voice is chosen once per build; explicit voices win", () => {
+  const dir = scene("voice-pick", [
+    { body: '<div class="box">one</div>', narration: "One short line." },
+    { body: '<div class="box ok">two</div>', narration: "Another short line." },
+  ]);
+  const voices = ["am_onyx", "am_adam", "am_liam", "af_heart", "am_santa", "bm_george"];
+  const first = run("render.ts", dir, process.env, ["--random-voice"]);
+  expect(first.code).toBe(0);
+  const picked = manifest(dir).voice;
+  expect(voices).toContain(picked);
+  expect(first.out).toContain(`voice: ${picked}`);
+  expect(readFileSync(join(dir, "build/voice.txt"), "utf8").trim()).toBe(picked);
+  const again = run("render.ts", dir, process.env, ["--random-voice"]);
+  expect(again.code).toBe(0);
+  expect(again.out).not.toContain("Kokoro:");
+  expect(manifest(dir).voice).toBe(picked);
+
+  // If the first pick was George, the override below will use a cached clip.
+  const job = () => JSON.parse(readFileSync(join(dir, "build/tts-job.json"), "utf8"));
+  const initialJob = job();
+  const edit = (voice?: string) => {
+    const raw = JSON.parse(readFileSync(join(dir, "scene.json"), "utf8"));
+    if (voice) raw.voice = voice;
+    else delete raw.voice;
+    writeFileSync(join(dir, "scene.json"), JSON.stringify(raw));
+  };
+  edit("am_adam");
+  expect(run("render.ts", dir, process.env, ["--random-voice"]).code).toBe(0);
+  expect(manifest(dir).voice).toBe("am_adam");
+
+  const british = run("render.ts", dir, process.env, ["--voice", "bm_george", "--random-voice"]);
+  expect(british.code).toBe(0);
+  expect(manifest(dir).voice).toBe("bm_george");
+  expect(british.out).toContain("voice: bm_george (en-gb)");
+  expect(picked === "bm_george" ? initialJob : job()).toMatchObject({ voice: "bm_george", lang: "en-gb" });
+
+  expect(run("render.ts", dir, process.env, ["--voice", "af_bella"]).code).toBe(0);
+  expect(manifest(dir).voice).toBe("af_bella");
+
+  edit();
+  expect(run("render.ts", dir).code).toBe(0);
+  expect(manifest(dir).voice).toBe("af_heart");
+}, 180_000);
+
+test.skipIf(!hasVoice)("identical narration reuses one clip across slides, rerenders and reorders", () => {
+  const dir = scene("voice-reuse", [
+    { body: '<div class="box">one</div>', narration: "The same line here." },
+    { body: '<div class="box new">two</div>', narration: "The same line here." },
+    { body: '<div class="box ok">three</div>', narration: "A different line." },
+  ]);
+  const build = join(dir, "build");
+  const wavs = () => readdirSync(build).filter((f) => /^narr-.*\.wav$/.test(f)).sort();
+  const job = () => JSON.parse(readFileSync(join(build, "tts-job.json"), "utf8"));
+  expect(run("render.ts", dir, process.env, ["--random-voice"]).code).toBe(0);
+  const picked = manifest(dir).voice;
+  expect(wavs()).toHaveLength(2);
+  expect(job().items).toHaveLength(2);
+  expect(new Set(job().items.map((i: { out: string }) => i.out)).size).toBe(2);
+  const before = wavs();
+
+  const rerun = run("render.ts", dir, process.env, ["--random-voice"]);
+  expect(rerun.code).toBe(0);
+  expect(rerun.out).not.toContain("Kokoro:");
+  expect(manifest(dir).voice).toBe(picked);
+  expect(wavs()).toEqual(before);
+
+  const raw = JSON.parse(readFileSync(join(dir, "scene.json"), "utf8"));
+  raw.slides.reverse();
+  writeFileSync(join(dir, "scene.json"), JSON.stringify(raw));
+  const reordered = run("render.ts", dir, process.env, ["--random-voice"]);
+  expect(reordered.code).toBe(0);
+  expect(reordered.out).not.toContain("Kokoro:");
+  expect(manifest(dir).voice).toBe(picked);
+  expect(wavs()).toEqual(before);
+
+  // A missing WAV or cue file regenerates just that clip, and the job lists it once.
+  for (const suffix of ["", ".json"]) {
+    rmSync(join(build, before[0] + suffix));
+    const r = run("render.ts", dir, process.env, ["--random-voice"]);
+    expect(r.code).toBe(0);
+    expect(job().items).toHaveLength(1);
+    expect(job().items[0].out).toBe(join(build, before[0]));
+    expect(existsSync(join(build, before[0]))).toBe(true);
+    expect(existsSync(join(build, `${before[0]}.json`))).toBe(true);
+  }
+}, 180_000);
+
+test.skipIf(!hasRenderer)("voice flags leave a silent scene alone", () => {
+  const dir = scene("voice-silent", [{ body: '<div class="box">quiet</div>', subtitle: "No voice." }]);
+  const r = run("render.ts", dir, process.env, ["--random-voice"]);
+  expect(r.code).toBe(0);
+  expect(manifest(dir).voice).toBeUndefined();
+  expect(existsSync(join(dir, "build/voice.txt"))).toBe(false);
+  expect(run("render.ts", dir, process.env, ["--bogus"]).out).toContain("unknown argument");
+  expect(run("render.ts", dir, process.env, ["--voice"]).out).toContain("--voice needs");
+}, 60_000);
 
 test("doctor --skill checks only that skill's tools", () => {
   const doctor = (...args: string[]) => {

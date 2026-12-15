@@ -9,7 +9,7 @@ export const STRIP = 120; // caption strip under the slide
 export const SLIDE_HEIGHT = HEIGHT - STRIP;
 export const STRIP_COLOR = "0x0b0c0f";
 export const FADE = 0.5; // transition between slides, seconds
-export const MAX_SLIDES = 10;
+export const MAX_SLIDES = 24; // long-form videos; the skill keeps short ones to ten
 export const MAX_ANIM = 3; // build-in animation cap, seconds
 export const MIN_HOLD = 1.5;
 export const HOLD_PAD = 0.5; // margin over the reading rule, so the check isn't on a knife edge
@@ -26,13 +26,14 @@ export interface Slide extends Partial<LayoutFields> {
 }
 export interface Scene {
   voice: string;
+  say: Record<string, string>; // written word -> how the narrator says it; captions keep the written word
   slides: Slide[];
   narrated: boolean;
 }
 
 export function parseScene(raw: unknown): Scene {
   const errors: string[] = [];
-  const obj = (raw ?? {}) as { voice?: unknown; slides?: unknown };
+  const obj = (raw ?? {}) as { voice?: unknown; say?: unknown; slides?: unknown };
   const slides = Array.isArray(obj.slides) ? (obj.slides as Slide[]) : [];
   if (slides.length === 0) errors.push("scene.slides must be a non-empty array");
   if (slides.length > MAX_SLIDES) errors.push(`${slides.length} slides; use at most ${MAX_SLIDES}`);
@@ -53,8 +54,20 @@ export function parseScene(raw: unknown): Scene {
     if (s?.transition !== undefined && !TRANSITIONS.includes(s.transition)) errors.push(`${n}: transition must be one of ${TRANSITIONS.join(", ")}`);
   });
   if (obj.voice !== undefined && typeof obj.voice !== "string") errors.push("voice must be a string");
+  const say = obj.say ?? {};
+  if (typeof say !== "object" || Array.isArray(say) || Object.entries(say).some(([k, v]) => !k.trim() || typeof v !== "string" || !v.trim()))
+    errors.push('say must map each written word to how it is spoken, e.g. {"AWS": "A W S"}');
   if (errors.length) throw new Error(errors.join("\n"));
-  return { voice: (obj.voice as string) ?? "af_heart", slides, narrated };
+  return { voice: (obj.voice as string) ?? "af_heart", say: say as Record<string, string>, slides, narrated };
+}
+
+// The text the narrator reads: each `say` key, as a whole word, becomes its spoken form. Longer keys win.
+export function spoken(sentence: string, say: Record<string, string>): string {
+  const keys = Object.keys(say).sort((a, b) => b.length - a.length);
+  if (!keys.length) return sentence;
+  const literal = (k: string) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${keys.map(literal).join("|")})(?![\\p{L}\\p{N}])`, "gu");
+  return sentence.replace(re, (m) => say[m]);
 }
 
 export const words = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]+(?:['’.-][\p{L}\p{N}]+)*/gu) ?? [];
@@ -180,24 +193,53 @@ export function frameDistance(a: Uint8Array, b: Uint8Array, threshold = 10): num
 }
 export const MATCH = 0.002;
 
+// frameDistance(a, b) < MATCH, without counting every pixel once the answer is known.
+export function samePicture(a: Uint8Array, b: Uint8Array, threshold = 10): boolean {
+  const limit = Math.ceil(MATCH * (a.length / 3));
+  const words = a.length >> 2;
+  let bad = 0;
+  let i = 0;
+  if (a.byteOffset % 4 === 0 && b.byteOffset % 4 === 0 && words >= 3) {
+    const ua = new Uint32Array(a.buffer, a.byteOffset, words);
+    const ub = new Uint32Array(b.buffer, b.byteOffset, words);
+    // A block of three words is four whole pixels; equal words skip the channel test.
+    for (let w = 0; w + 2 < words; w += 3) {
+      if (ua[w] === ub[w] && ua[w + 1] === ub[w + 1] && ua[w + 2] === ub[w + 2]) {
+        i += 12;
+        continue;
+      }
+      for (const end = i + 12; i < end; i += 3) {
+        const r = a[i] - b[i], g = a[i + 1] - b[i + 1], bl = a[i + 2] - b[i + 2];
+        if ((r > threshold || r < -threshold || g > threshold || g < -threshold || bl > threshold || bl < -threshold) && ++bad >= limit) return false;
+      }
+    }
+  }
+  for (; i < a.length; i += 3) {
+    const r = a[i] - b[i], g = a[i + 1] - b[i + 1], bl = a[i + 2] - b[i + 2];
+    if ((r > threshold || r < -threshold || g > threshold || g < -threshold || bl > threshold || bl < -threshold) && ++bad >= limit) return false;
+  }
+  return true;
+}
+
 // Each slide's measured hold: the longest run of frames that match its still, looked for
 // only within its planned hold (± slack frames). So build-in and fade frames, and a later
 // slide that repeats this one, never count. [start, end) in frames, or null.
-export function measureHolds(frames: Uint8Array[], refs: Uint8Array[], planned: [number, number][], slack = 2): ([number, number] | null)[] {
-  return refs.map((ref, s) => {
-    let best: [number, number] | null = null;
-    let from = -1;
-    const [a, b] = [Math.max(0, planned[s][0] - slack), Math.min(frames.length, planned[s][1] + slack)];
-    for (let f = a; f <= b; f++) {
-      const match = f < b && frameDistance(frames[f], ref) < MATCH;
-      if (match && from < 0) from = f;
-      if (!match && from >= 0) {
-        if (!best || f - from > best[1] - best[0]) best = [from, f];
-        from = -1;
-      }
+export function holdMeter(refs: Uint8Array[], planned: [number, number][], slack = 2) {
+  const holds = refs.map((): [number, number] | null => null);
+  const lengths = refs.map(() => 0);
+  let frame = 0;
+  // Overlapping slack windows can match the same frame, so track each run independently.
+  function push(pixels: Uint8Array) {
+    for (let i = 0; i < refs.length; i++) {
+      const [start, end] = planned[i];
+      if (frame < start - slack || frame >= end + slack) continue;
+      lengths[i] = samePicture(pixels, refs[i]) ? lengths[i] + 1 : 0;
+      const best = holds[i];
+      if (lengths[i] > (best ? best[1] - best[0] : 0)) holds[i] = [frame + 1 - lengths[i], frame + 1];
     }
-    return best;
-  });
+    frame++;
+  }
+  return { push, holds };
 }
 
 // A caption strip (gray) shows text: mostly one plain color, with some bright pixels.

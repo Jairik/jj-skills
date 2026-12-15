@@ -22,7 +22,7 @@ A small, harness-agnostic skill suite for coding agents (T3 Code, Claude Code, C
 | `review-pr` | Reviews PR #N with one or more models (`--pr`, `--models`, `review.template`), merged into `.jjx/reviews/pr-<n>.md`. Posting asks first. From pstack's `thermo-nuclear-review` and Matt's `code-review`. |
 | `visualize-this-shi-ketchup` | Short silent video of subtitled slides explaining a change, `before` or `after`. Experimental. |
 | `visualize-this-shi-narrated` | The same, with a local Kokoro voice and captions. Experimental. |
-| `visualize-this-shi-youtube` | Narrated, YouTube-explainer style: parts appear as they are said, with screenshots. Experimental. |
+| `visualize-this-shi-youtube` | Narrated explainer with timed reveals. Uses `roles.worker` for the scene and, when needed, a parallel screen capture. Experimental. |
 | `deslop` | Removes AI-generated code slop (keeps helpful comments). From pstack. |
 | `create-verification-skill` | Generates a repo's `verify` skill that drives the app like a user. From pstack. |
 | `maintain-verification-skill` | Keeps that `verify` skill honest as the code changes. From pstack. |

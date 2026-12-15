@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
-  assFile, FADE, FPS, frameDistance, hasCaption, HOLD_PAD, MATCH, measureHolds, MIN_HOLD, NARRATION_DELAY, parseScene, plan,
-  sentences, slideCues, soundSpans, soundWithin, wordsAdded,
+  assFile, FADE, FPS, frameDistance, hasCaption, HOLD_PAD, MATCH, holdMeter, MIN_HOLD, NARRATION_DELAY, parseScene, plan,
+  samePicture, sentences, slideCues, spoken, soundSpans, soundWithin, wordsAdded,
 } from "./scene.ts";
 
 describe("parseScene", () => {
@@ -11,9 +11,15 @@ describe("parseScene", () => {
     expect(s.voice).toBe("af_heart");
   });
 
-  test("rejects more than 10 slides", () => {
-    const slides = Array.from({ length: 11 }, (_, i) => ({ html: `${i}.html`, subtitle: "x" }));
-    expect(() => parseScene({ slides })).toThrow("use at most 10");
+  test("rejects more than 24 slides", () => {
+    const slides = Array.from({ length: 25 }, (_, i) => ({ html: `${i}.html`, subtitle: "x" }));
+    expect(() => parseScene({ slides })).toThrow("use at most 24");
+  });
+
+  test("say maps whole written words to their spoken form", () => {
+    const say = parseScene({ say: { AWS: "A W S", "AWS S3": "A W S S three", kubectl: "cube control" }, slides: [{ html: "a.html", narration: "Hi." }] }).say;
+    expect(spoken("Deploy to AWS S3 with kubectl, not AWSX or AWS.", say)).toBe("Deploy to A W S S three with cube control, not AWSX or A W S.");
+    expect(() => parseScene({ say: { AWS: "" }, slides: [{ html: "a.html", narration: "Hi." }] })).toThrow("say must map");
   });
 
   test("once any slide is narrated, every slide needs narration", () => {
@@ -109,6 +115,29 @@ describe("captions", () => {
 });
 
 describe("hold measurement", () => {
+  // Feed the same frame stream as the file checker.
+  function measureHolds(frames: Uint8Array[], refs: Uint8Array[], planned: [number, number][], slack = 2) {
+    const meter = holdMeter(refs, planned, slack);
+    frames.forEach(meter.push);
+    return meter.holds;
+  }
+  // The array-based measurement the streamed meter replaced; both must agree.
+  function baselineHolds(frames: Uint8Array[], refs: Uint8Array[], planned: [number, number][], slack = 2) {
+    return refs.map((ref, s) => {
+      let best: [number, number] | null = null;
+      let from = -1;
+      const [lo, hi] = [Math.max(0, planned[s][0] - slack), Math.min(frames.length, planned[s][1] + slack)];
+      for (let f = lo; f <= hi; f++) {
+        const match = f < hi && frameDistance(frames[f], ref) < MATCH;
+        if (match && from < 0) from = f;
+        if (!match && from >= 0) {
+          if (!best || f - from > best[1] - best[0]) best = [from, f];
+          from = -1;
+        }
+      }
+      return best;
+    });
+  }
   const px = (...rgb: number[]) => new Uint8Array(300).map((_, i) => rgb[i % 3]);
   const [a, b, fade] = [px(0, 0, 0), px(200, 200, 200), px(100, 100, 100)];
 
@@ -117,16 +146,92 @@ describe("hold measurement", () => {
     expect(frameDistance(px(90, 169, 255), px(62, 207, 142))).toBeGreaterThan(MATCH);
   });
 
+  test("samePicture agrees with frameDistance at the match threshold", () => {
+    const ref = new Uint8Array(60_000).fill(200); // 20,000 pixels: MATCH is 40 of them
+    const near = ref.slice();
+    near[0] = 210; // a difference of exactly the threshold doesn't count
+    expect(frameDistance(ref, near)).toBe(0);
+    expect(samePicture(ref, near)).toBe(true);
+    for (let i = 1; i <= 39; i++) near[i * 3] += 11;
+    expect(frameDistance(ref, near)).toBeLessThan(MATCH);
+    expect(samePicture(ref, near)).toBe(true);
+    near[40 * 3] += 11; // the 40th differing pixel is exactly MATCH
+    expect(frameDistance(ref, near)).not.toBeLessThan(MATCH);
+    expect(samePicture(ref, near)).toBe(false);
+  });
+
+  test("matching works on subarray views of one reference batch", () => {
+    const batch = new Uint8Array(600);
+    batch.set(a);
+    batch.set(b, 300);
+    expect(samePicture(batch.subarray(0, 300), batch.subarray(0, 300))).toBe(true);
+    expect(samePicture(batch.subarray(0, 300), batch.subarray(300))).toBe(false);
+    // An odd byte offset can't use 32-bit words and takes the byte loop.
+    const odd = new Uint8Array(301);
+    odd.set(a, 1);
+    expect(samePicture(odd.subarray(1), batch.subarray(0, 300))).toBe(true);
+    expect(samePicture(odd.subarray(1), batch.subarray(300))).toBe(false);
+  });
+
   test("counts only matching frames inside each slide's planned hold", () => {
     // Slide 0's still also shows during its build-in (frames 0-1), outside its plan.
     const frames = [a, a, fade, a, a, a, fade, b, b, b, fade, a, a];
     expect(measureHolds(frames, [a, b], [[3, 6], [7, 10]], 0)).toEqual([[3, 6], [7, 10]]);
   });
 
+  test("a mismatching frame splits a hold and the longest run wins", () => {
+    const frames = [a, a, fade, a, a, a, fade, a, a];
+    expect(measureHolds(frames, [a], [[0, frames.length]], 0)).toEqual([[3, 6]]);
+  });
+
   test("a slide that repeats an earlier one gets its own hold", () => {
     const frames = [a, a, a, fade, b, b, b, fade, a, a, a];
     expect(measureHolds(frames, [a, b, a], [[0, 3], [4, 7], [8, 11]])).toEqual([[0, 3], [4, 7], [8, 11]]);
     expect(measureHolds(frames, [a, b, b], [[0, 3], [4, 7], [8, 11]], 0)[2]).toBeNull();
+  });
+
+  test("equal runs keep the earliest one", () => {
+    const frames = [a, a, fade, a, a, fade];
+    expect(measureHolds(frames, [a], [[0, frames.length]], 0)).toEqual([[0, 2]]);
+  });
+
+  test("overlapping windows count a frame for each slide", () => {
+    const frames = Array.from({ length: 8 }, () => a);
+    expect(measureHolds(frames, [a, a], [[0, 5], [3, 8]], 0)).toEqual([[0, 5], [3, 8]]);
+    // Slack widens the windows until they overlap; runs still accumulate independently.
+    expect(measureHolds(frames, [a, a], [[0, 3], [4, 7]], 2)).toEqual([[0, 5], [2, 8]]);
+  });
+
+  test("a run that reaches the end of the stream still counts", () => {
+    const frames = [a, a, a, b, b, b];
+    expect(measureHolds(frames, [a, b], [[0, 3], [3, 10]], 0)).toEqual([[0, 3], [3, 6]]);
+    // A run that is still matching when the planned hold ends stops at the plan.
+    expect(measureHolds(frames, [a], [[0, 3]], 0)).toEqual([[0, 3]]);
+  });
+
+  test("the streamed meter matches the array-based measurement", () => {
+    let seed = 7;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+    const tone = () => px(Math.floor(rand() * 256), Math.floor(rand() * 256), Math.floor(rand() * 256));
+    for (let round = 0; round < 100; round++) {
+      const refs = Array.from({ length: 1 + Math.floor(rand() * 4) }, tone);
+      const frames = Array.from({ length: Math.floor(rand() * 40) }, () => {
+        const ref = refs[Math.floor(rand() * refs.length)];
+        if (rand() < 0.7) return ref;
+        const frame = ref.slice();
+        frame[Math.floor(rand() * frame.length)] = Math.floor(rand() * 256);
+        return frame;
+      });
+      const planned = refs.map((): [number, number] => {
+        const start = Math.floor(rand() * frames.length);
+        return [start, Math.min(frames.length, start + Math.floor(rand() * 10))];
+      });
+      const slack = Math.floor(rand() * 3);
+      expect(measureHolds(frames, refs, planned, slack)).toEqual(baselineHolds(frames, refs, planned, slack));
+    }
   });
 });
 

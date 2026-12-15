@@ -17,7 +17,10 @@
 - Each slide has a `subtitle` (silent video) or `narration` (voiced; one caption per sentence, each at most 20 words). Never mix them.
 - Narration splits into sentences after `.`, `!`, and `?`, but not after "e.g.", "i.e.", or "vs.".
 - `transition` into the slide is optional: `fade` (default), `fadeblack`, `dissolve`, `slideleft`/`right`/`up`/`down`, `smoothleft`/`right`/`up`/`down`, `wipeleft`/`right`, `circleopen`, `zoomin`.
-- `voice` (top level) is any Kokoro voice; default `af_heart`.
+- Set a top-level `"say": {"AWS": "A W S", "kubectl": "cube control"}` for words Kokoro misreads. Each key is replaced as a whole, case-sensitive word in the spoken text only; captions keep the written word. Longer keys win, so `"AWS S3"` beats `"AWS"`.
+- Set a top-level `"voice": "bm_george"` to pin a Kokoro voice. The command-line `--voice <id>` overrides it for one render.
+
+The YouTube skill uses `--random-voice` when the user leaves the choice open. With no explicit scene voice, the renderer picks one of `am_onyx`, `am_adam`, `am_liam`, `af_heart`, `am_santa`, or `bm_george` for the whole video and keeps it across revisions in the same build folder. The log and `build/manifest.json` identify the narrator. Direct renders without a voice or flag still use `af_heart`.
 
 A slide is a full page drawn at 1920×960. The renderer adds the caption strip below it. Anything outside 1920×960 is cut off without an error, so look at the frames. Images and other files load by relative path, from inside the scene folder only: the renderer blocks the network and every other file.
 
@@ -92,9 +95,14 @@ A prototype from `.jjx/prototypes/<slug>/`: copy its HTML, and any files it load
 ## Commands
 
 ```sh
+# For YouTube, append --random-voice or --voice bm_george to the render command.
 bun <jjx>/scripts/video/doctor.ts --skill <ketchup|narrated|youtube>
 bun <jjx>/scripts/video/render.ts .jjx/videos/<slug>
 bun <jjx>/scripts/video/check.ts .jjx/videos/<slug>
 ```
 
-Run `doctor.ts` first with the invoked skill's name and stop on any `missing` line. `render.ts` holds each slide for the words it adds (one second per three, plus a margin) or its narration, whichever is longer. `check.ts` measures the file, prints a row per slide and `PASS` or `FAIL` lines, and writes one frame per caption at chat size to `build/check/`.
+Run `doctor.ts` first with the invoked skill's name and stop on any `missing` line. `render.ts` holds each slide for the words it adds (one second per three, plus a margin) or its narration, whichever is longer. `check.ts` measures the file, prints a row per part and `PASS` or `FAIL` lines, and writes one frame per caption to `build/check/`. Open `build/check/contact.png` for the last reveal of each slide in playback order.
+
+Scenes built entirely from layouts start Kokoro and Chromium together. Scenes containing custom HTML wait for Chromium to discover dynamic cues. Keep the same folder when revising a video. Matching narration can be reused even when slides move. The first rerender of an older project regenerates clips that used slide numbers in their filenames. Built-in text layouts can reuse captured frames. Custom HTML and slides with screenshots are captured again. Remove the scene's `build/` directory to force a fresh render after changing system fonts.
+
+NVIDIA acceleration is optional (`sh <jjx>/scripts/video/setup-cuda.sh` for narration on Linux x86-64 with CUDA 13). Set `JJX_VIDEO_GPU=0` to force CPU rendering.

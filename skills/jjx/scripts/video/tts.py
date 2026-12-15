@@ -4,7 +4,8 @@
 # ///
 """Local Kokoro narration for render.ts. Run with `uv run --script tts.py <job.json>`.
 
-job.json: {"voice": "af_heart", "speed": 1.0, "items": [{"out": "/abs/s01.wav", "sentences": ["..."]}]}
+job.json: {"voice": "af_heart", "lang": "en-us", "speed": 1.0, "items": [{"out": "/abs/s01.wav", "sentences": ["..."], "spoken": ["..."]}]}
+`spoken` (optional) is what Kokoro reads for each sentence; cues keep the written `sentences` text.
 Writes each item's wav (mono PCM16) plus `<out>.json` = {"duration": s, "cues": [{"start", "end", "text"}]}.
 Model files live in $JJX_KOKORO_DIR (default ~/.cache/jjx/kokoro); see PREREQUISITES.md.
 """
@@ -36,10 +37,14 @@ from kokoro_onnx import Kokoro  # noqa: E402
 
 job = json.loads(Path(sys.argv[1]).read_text())
 kokoro = Kokoro(str(model), str(voices))
+# Report the provider ONNX actually selected, including any automatic CPU fallback.
+print("Kokoro:", kokoro.sess.get_providers()[0], flush=True)
+voice = job.get("voice", "af_heart")
+lang = job.get("lang", "en-us")  # render.ts picks en-gb for British voices
 for item in job["items"]:
     parts, cues, t, rate = [], [], 0.0, 24000
-    for text in item["sentences"]:
-        samples, rate = kokoro.create(text, voice=job.get("voice", "af_heart"), speed=job.get("speed", 1.0), lang="en-us")
+    for text, said in zip(item["sentences"], item.get("spoken") or item["sentences"]):
+        samples, rate = kokoro.create(said, voice=voice, speed=job.get("speed", 1.0), lang=lang)
         if parts:
             parts.append(np.zeros(int(GAP * rate), dtype=np.float32))
             t += GAP
