@@ -87,6 +87,10 @@ EOF
 
 The first CPU narration has `uv` fetch `kokoro-onnx` (with its own eSpeak NG) and, if needed, Python 3.11–3.13 into uv's cache. Set `JJX_KOKORO_DIR` to keep the model elsewhere.
 
+### Phonon (lab only, optional)
+
+`visualize-this-shi-lab` speaks with [Phonon](https://huggingface.co/gradium/phonon-31m-en) and falls back to Kokoro without it. Set it up once with `uv run --script <lab>/video/phonon.py --setup`. That downloads about 170 MB into `~/.cache/jjx/phonon` (or `JJX_PHONON_DIR`) at fixed versions: the model, its English voices, and a small speech recognizer for word timings. It needs no network after that. It runs on the CPU.
+
 ### Optional NVIDIA acceleration
 
 On Linux x86-64 with a working NVIDIA driver and CUDA 13 libraries, run `sh <jjx>/scripts/video/setup-cuda.sh` once for Kokoro. Use a recent `uv` with `uv pip install --excludes` support. This creates an isolated Python 3.12 environment under `~/.cache/jjx/kokoro-cuda`. The GPU wheels can require over a gigabyte of disk space. The CPU path remains available.

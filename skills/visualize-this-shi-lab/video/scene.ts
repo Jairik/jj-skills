@@ -76,7 +76,7 @@ export function parseScene(raw: unknown): Scene {
   if (typeof say !== "object" || Array.isArray(say) || Object.entries(say).some(([k, v]) => !k.trim() || typeof v !== "string" || !v.trim()))
     errors.push('say must map each written word to how it is spoken, e.g. {"AWS": "A W S"}');
   if (errors.length) throw new Error(errors.join("\n"));
-  return { theme: theme as string, motion: motion as string, voice: (obj.voice as string) ?? "af_heart", say: say as Record<string, string>, slides, narrated };
+  return { theme: theme as string, motion: motion as string, voice: (obj.voice as string) ?? "Preston", say: say as Record<string, string>, slides, narrated };
 }
 
 // The text the narrator reads: each `say` key, as a whole word, becomes its spoken form. Longer keys win.

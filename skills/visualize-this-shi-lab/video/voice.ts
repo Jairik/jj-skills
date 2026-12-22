@@ -2,7 +2,7 @@
 // made before any picture exists, and moving it or changing its reveal reuses it. render.ts lays clips on the timeline.
 import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
-import { synthesize } from "./acceleration.ts";
+import { hasPhonon, phonon, synthesize } from "./acceleration.ts";
 import { type Cue, SENTENCE_GAP, spoken } from "./scene.ts";
 
 // Kokoro's speed setting. 1.2 measured 14% faster speech than 1; the setting overstates the change.
@@ -44,8 +44,13 @@ export function voiceArgs(argv: string[], name: string, extra: string[] = []) {
   return { dir: resolve(arg), random, flag, on };
 }
 
-// One random voice per video (build/voice.txt), so script.ts, render.ts and rerenders all use the same one.
-const RANDOM_VOICES = ["am_onyx", "am_adam", "am_liam", "af_heart", "am_santa", "bm_george"];
+// Phonon speaks unless the voice has a Kokoro name, such as `am_liam`. Kokoro's best voice stands in for it.
+export const VOICE = "Preston";
+const FALLBACK = "af_heart";
+const isKokoro = (voice: string) => /^[a-z]{2}_/.test(voice);
+
+// One random Kokoro voice per video (build/voice.txt), so script.ts, render.ts and rerenders all use the same one.
+const RANDOM_VOICES = ["am_adam", "am_liam", "af_heart", "am_santa", "bm_george", "bm_lewis"];
 export function pickVoice(build: string, { flag, random, set }: { flag?: string; random: boolean; set?: string }) {
   let voice = flag ?? set;
   if (!voice && random) {
@@ -54,42 +59,49 @@ export function pickVoice(build: string, { flag, random, set }: { flag?: string;
     voice = RANDOM_VOICES.includes(saved) ? saved : RANDOM_VOICES[Math.floor(Math.random() * RANDOM_VOICES.length)];
     if (voice !== saved) put(remembered, `${voice}\n`);
   }
-  voice ??= "af_heart";
-  return { voice, lang: voice === "bm_george" ? "en-gb" : "en-us" };
+  voice ??= VOICE;
+  return { voice, lang: /^b[fm]_/.test(voice) ? "en-gb" : "en-us" };
 }
 
-export interface Voiced { file: string; duration: number; words: number[] } // words: when each word of the spoken text starts
+export interface Voiced { file: string; duration: number; words: number[]; voice: string } // words: when each word of the spoken text starts
 // A clip is usable only when its cue file still lists exactly this sentence and its length matches.
-function cached(file: string, sentence: string): Voiced | null {
+function cached(file: string, sentence: string, voice: string): Voiced | null {
   try {
     const wav = lstatSync(file);
     if (!wav.isFile() || !lstatSync(`${file}.json`).isFile()) return null;
     const { duration, cues } = JSON.parse(readFileSync(`${file}.json`, "utf8")) as { duration: number; cues: (Cue & { words?: number[] })[] };
     const ok = duration > 0 && wav.size === HEADER + 2 * Math.round(duration * RATE) && cues.length === 1 && cues[0].text === sentence && Array.isArray(cues[0].words);
-    return ok ? { file, duration, words: cues[0].words! } : null;
+    return ok ? { file, duration, words: cues[0].words!, voice } : null;
   } catch {
     return null;
   }
 }
 
-// Every sentence's clip, by sentence. Kokoro runs once, and only for what isn't in build/ yet.
-export async function voiceSentences(build: string, all: string[], opts: { voice: string; lang: string; say: Record<string, string> }) {
+// Every sentence's clip, by sentence. The model runs once, and only for what isn't in build/ yet. When Phonon can't
+// speak, Kokoro voices the whole video, so it never changes voice halfway; `Voiced.voice` is the one that was used.
+export async function voiceSentences(build: string, all: string[], opts: { voice: string; lang: string; say: Record<string, string> }): Promise<Map<string, Voiced>> {
   const { voice, lang, say } = opts;
   const items = [...new Set(all)].map((sentence) => {
     const said = spoken(sentence, say);
     const hash = Bun.hash(JSON.stringify([voice, lang, SPEED, sentence, said])).toString(16);
     return { out: join(build, `narr-${hash}.wav`), sentences: [sentence], spoken: [said] };
   });
-  const todo = items.filter((it) => !cached(it.out, it.sentences[0]));
+  const todo = items.filter((it) => !cached(it.out, it.sentences[0], voice));
+  const standIn = () => {
+    console.warn(`Phonon is not set up or failed, so Kokoro's ${FALLBACK} speaks instead of ${voice}; bun doctor.ts says how to set it up`);
+    return voiceSentences(build, all, { ...opts, voice: FALLBACK, lang: "en-us" });
+  };
   if (todo.length) {
+    if (!isKokoro(voice) && !hasPhonon()) return standIn();
     // A partial cache entry must not redirect the Python writer through a stale link.
     for (const it of todo) for (const f of [it.out, `${it.out}.json`]) rmSync(f, { force: true });
     const job = join(build, "tts-job.json");
     put(job, JSON.stringify({ voice, lang, speed: SPEED, items: todo }));
-    await synthesize(job);
+    if (isKokoro(voice)) await synthesize(job);
+    else if (!(await phonon(job))) return standIn();
   }
   return new Map(items.map((it) => {
-    const clip = cached(it.out, it.sentences[0]);
+    const clip = cached(it.out, it.sentences[0], voice);
     if (!clip) throw new Error(`narration failed: ${it.sentences[0]}`);
     return [it.sentences[0], clip];
   }));

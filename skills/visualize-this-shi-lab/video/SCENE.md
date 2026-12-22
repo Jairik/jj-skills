@@ -20,12 +20,13 @@
 - A narration sentence has at most 35 words. Each is one caption; a long one is captioned in two or more pieces, so it still fits two lines. It splits into sentences after `.`, `!`, and `?`, but not after "e.g.", "i.e.", or "vs.".
 - `show` is optional: what the picture must include, such as exact code lines or an image filename.
 - `part` is optional: the section a slide is in, at most 14 characters, such as "Cause". With two or more, a strip at the top right shows where the viewer is.
-- A `cue` in `visuals.json` can quote the narration instead of naming a sentence. Its element lights up when the voice reaches those words: `tts.py` reads the timing of each word from the voice model. In `reveal` it falls back to the sentence.
-- `say` maps words Kokoro misreads. Each key is replaced as a whole, case-sensitive word in the spoken text only; captions keep the written word. Longer keys win, so `"AWS S3"` beats `"AWS"`.
+- A `cue` in `visuals.json` can quote the narration instead of naming a sentence. Its element lights up when the voice reaches those words: the timing of each word comes from Kokoro itself, or for Phonon from a small speech recognizer that finds the words in the sound. In `reveal` it falls back to the sentence.
+- `say` maps words the voice misreads. Each key is replaced as a whole, case-sensitive word in the spoken text only; captions keep the written word. Longer keys win, so `"AWS S3"` beats `"AWS"`.
 - `theme` is the look of the whole video: `slate` (default) and `paper` (professional, dark and light), `forest`, `blueprint`, `neon` or `brutal`. Each is a set of values for the color variables in `slide.css`, in `themes.ts`. Changing it redraws the slides and keeps the voice. The user's own defaults are `video.theme` and `video.motion` in the jjx config; the main agent copies them here.
 - `motion` is how the video moves: `live` (default), `spotlight`, `camera`, `map` or `reveal`, in `motion.ts`. Cues and slides stay the same; a style changes what a cue does. A slide in `visuals.json` can set its own `motion`. Custom HTML always uses `reveal`.
-- `voice` pins a Kokoro voice, such as `"bm_george"`. `--voice <id>` overrides it for one run.
-- With `--random-voice` and no pinned voice, one of `am_onyx`, `am_adam`, `am_liam`, `af_heart`, `am_santa`, or `bm_george` is picked for the whole video and kept in `build/voice.txt`. Without either it is `af_heart`.
+- `voice` pins a voice. The default is Phonon's `Preston`. A plain name, such as `"Harper"`, is a Phonon voice; `phonon.py --setup` lists them. A name like `"bm_george"` is a Kokoro voice. `--voice <name>` overrides it for one run.
+- When Phonon is not set up or fails, Kokoro's `af_heart` voices the whole video, and the log says so. A Phonon voice that doesn't exist is an error.
+- With `--random-voice` and no pinned voice, one of the Kokoro voices `am_adam`, `am_liam`, `af_heart`, `am_santa`, `bm_george`, or `bm_lewis` is picked for the whole video and kept in `build/voice.txt`. Without either it is `Preston`.
 
 An older folder with one `scene.json` (`{"slides": [...]}`, each slide with its picture and its `narration`, or a silent `subtitle`) still renders.
 
@@ -76,9 +77,9 @@ A prototype from `.jjx/prototypes/<slug>/`: copy its HTML, and any files it load
 
 ```sh
 bun <video>/doctor.ts
-bun <video>/script.ts .jjx/videos/<slug> --random-voice   # check the script, voice it
+bun <video>/script.ts .jjx/videos/<slug>   # check the script, voice it
 bun <video>/render.ts .jjx/videos/<slug> --slides         # draw the slides, report what is wrong
-bun <video>/render.ts .jjx/videos/<slug> --random-voice   # the mp4
+bun <video>/render.ts .jjx/videos/<slug>   # the mp4
 bun <video>/check.ts .jjx/videos/<slug>
 ```
 

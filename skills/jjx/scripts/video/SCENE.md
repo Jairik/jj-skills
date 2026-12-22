@@ -25,7 +25,7 @@
 - `theme` is the look of the whole video: `slate` (default) and `paper` (professional, dark and light), `forest`, `blueprint`, `neon` or `brutal`. Each is a set of values for the color variables in `slide.css`, in `themes.ts`. Changing it redraws the slides and keeps the voice. The user's own defaults are `video.theme` and `video.motion` in the jjx config; the main agent copies them here.
 - `motion` is how the video moves: `live` (default), `spotlight`, `camera`, `map` or `reveal`, in `motion.ts`. Cues and slides stay the same; a style changes what a cue does. A slide in `visuals.json` can set its own `motion`. Custom HTML always uses `reveal`.
 - `voice` pins a Kokoro voice, such as `"bm_george"`. `--voice <id>` overrides it for one run.
-- With `--random-voice` and no pinned voice, one of `am_onyx`, `am_adam`, `am_liam`, `af_heart`, `am_santa`, or `bm_george` is picked for the whole video and kept in `build/voice.txt`. Without either it is `af_heart`.
+- With `--random-voice` and no pinned voice, one of `am_adam`, `am_liam`, `af_heart`, `am_santa`, `bm_george`, or `bm_lewis` is picked for the whole video and kept in `build/voice.txt`. Without either it is `af_heart`.
 
 An older folder with one `scene.json` (`{"slides": [...]}`, each slide with its picture and its `narration`, or a silent `subtitle`) still renders.
 

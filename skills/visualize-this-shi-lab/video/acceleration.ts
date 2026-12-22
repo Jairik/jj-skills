@@ -30,5 +30,17 @@ export async function synthesize(job: string) {
   if (await child.exited !== 0) throw new Error("narration failed (tts.py)");
 }
 
+const phononDir = () => process.env.JJX_PHONON_DIR || join(homedir(), ".cache/jjx/phonon");
+export const hasPhonon = () => existsSync(join(phononDir(), "align.onnx")); // --setup's last model file
+
+// False when Phonon can't be used, so the caller can fall back to Kokoro. A misspelled voice is an error instead.
+export async function phonon(job: string): Promise<boolean> {
+  const uv = Bun.which("uv");
+  if (!uv) return false;
+  const code = await Bun.spawn([uv, "run", "--quiet", "--script", join(import.meta.dir, "phonon.py"), job], { stdout: "inherit", stderr: "inherit" }).exited;
+  if (code === 3) throw new Error("unknown Phonon voice");
+  return code === 0;
+}
+
 // A driver can be installed even when the device or an encoding session is unavailable, so callers still need a fallback.
 export const gpuEncoder = () => gpu && (existsSync("/dev/nvidia0") || !!Bun.which("nvidia-smi"));

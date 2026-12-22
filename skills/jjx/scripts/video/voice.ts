@@ -45,7 +45,7 @@ export function voiceArgs(argv: string[], name: string, extra: string[] = []) {
 }
 
 // One random voice per video (build/voice.txt), so script.ts, render.ts and rerenders all use the same one.
-const RANDOM_VOICES = ["am_onyx", "am_adam", "am_liam", "af_heart", "am_santa", "bm_george"];
+const RANDOM_VOICES = ["am_adam", "am_liam", "af_heart", "am_santa", "bm_george", "bm_lewis"];
 export function pickVoice(build: string, { flag, random, set }: { flag?: string; random: boolean; set?: string }) {
   let voice = flag ?? set;
   if (!voice && random) {
@@ -55,7 +55,7 @@ export function pickVoice(build: string, { flag, random, set }: { flag?: string;
     if (voice !== saved) put(remembered, `${voice}\n`);
   }
   voice ??= "af_heart";
-  return { voice, lang: voice === "bm_george" ? "en-gb" : "en-us" };
+  return { voice, lang: /^b[fm]_/.test(voice) ? "en-gb" : "en-us" };
 }
 
 export interface Voiced { file: string; duration: number; words: number[] } // words: when each word of the spoken text starts

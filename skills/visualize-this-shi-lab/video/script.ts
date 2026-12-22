@@ -135,10 +135,10 @@ if (import.meta.main) {
     console.log(`script ok: ${all.length} slides, ${all.flat().length} sentences, ${Object.keys(script.facts).length - skipped.length} facts used, ${skipped.length} skipped`);
     for (const id of skipped) console.log(`  skipped ${id}: ${script.skip[id]}`);
     const { build } = openBuild(dir);
-    const { voice, lang } = pickVoice(build, { flag, random, set: script.voice });
-    const voiced = await voiceSentences(build, all.flat(), { voice, lang, say: script.say ?? {} });
+    const picked = pickVoice(build, { flag, random, set: script.voice });
+    const voiced = await voiceSentences(build, all.flat(), { ...picked, say: script.say ?? {} });
     const total = [...voiced.values()].reduce((t, v) => t + v.duration, 0);
-    console.log(`voice ready: ${voice}, about ${Math.round(total + all.length * 1.5)}s of video`);
+    console.log(`voice ready: ${[...voiced.values()][0].voice}, about ${Math.round(total + all.length * 1.5)}s of video`);
   } catch (e) {
     console.error((e as Error).message);
     process.exit(1);

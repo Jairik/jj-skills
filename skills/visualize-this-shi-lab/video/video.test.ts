@@ -11,6 +11,8 @@ const chromium = findChromium();
 const hasRenderer = !!chromium && !!Bun.which("ffmpeg");
 const kokoro = process.env.JJX_KOKORO_DIR || join(homedir(), ".cache/jjx/kokoro");
 const hasVoice = hasRenderer && !!Bun.which("uv") && existsSync(join(kokoro, "kokoro-v1.0.onnx"));
+const phonon = process.env.JJX_PHONON_DIR || join(homedir(), ".cache/jjx/phonon");
+const hasPhonon = hasVoice && existsSync(join(phonon, "align.onnx"));
 const base = mkdtempSync(join(tmpdir(), "jjx-video-test-"));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 
@@ -449,7 +451,7 @@ test.skipIf(!hasVoice)("a random voice is chosen once per build; explicit voices
     { body: '<div class="box">one</div>', narration: "One short line." },
     { body: '<div class="box ok">two</div>', narration: "Another short line." },
   ]);
-  const voices = ["am_onyx", "am_adam", "am_liam", "af_heart", "am_santa", "bm_george"];
+  const voices = ["am_adam", "am_liam", "af_heart", "am_santa", "bm_george", "bm_lewis"];
   const first = run("render.ts", dir, process.env, ["--random-voice"]);
   expect(first.code).toBe(0);
   const picked = manifest(dir).voice;
@@ -485,7 +487,46 @@ test.skipIf(!hasVoice)("a random voice is chosen once per build; explicit voices
 
   edit();
   expect(run("render.ts", dir).code).toBe(0);
+  expect(manifest(dir).voice).toBe(hasPhonon ? "Preston" : "af_heart");
+}, 180_000);
+
+test.skipIf(!hasVoice)("without Phonon, Kokoro voices the whole video and the manifest says so", () => {
+  const dir = scene("voice-fallback", [{ body: '<div class="box">one</div>', narration: "One short line. Then another." }]);
+  const env = { ...process.env, JJX_PHONON_DIR: join(base, "no-phonon") };
+  const r = run("render.ts", dir, env);
+  expect(r.out).toContain("Kokoro's af_heart speaks instead of Preston");
+  expect(r.code).toBe(0);
   expect(manifest(dir).voice).toBe("af_heart");
+
+  // Broken files are the same as none.
+  mkdirSync(join(base, "no-phonon"));
+  writeFileSync(join(base, "no-phonon/align.onnx"), "not the model");
+  const broken = run("render.ts", dir, env);
+  expect(broken.out).toContain("does not match its SHA-256");
+  expect(broken.code).toBe(0);
+  expect(manifest(dir).voice).toBe("af_heart");
+}, 180_000);
+
+test.skipIf(!hasPhonon)("Phonon speaks by default, with a time for every spoken word", () => {
+  const dir = scene("voice-phonon", [{ body: '<div class="box">one</div>', narration: "The median was 46 milliseconds, and the A P I kept 99% \u2014 of it." }]);
+  const r = run("render.ts", dir);
+  expect(r.out).toContain("Phonon: cpu");
+  expect(r.code).toBe(0);
+  expect(manifest(dir).voice).toBe("Preston");
+  const [item] = JSON.parse(readFileSync(join(dir, "build/tts-job.json"), "utf8")).items;
+  const { duration, cues } = JSON.parse(readFileSync(`${item.out}.json`, "utf8"));
+  const { words } = cues[0];
+  expect(words).toHaveLength(item.spoken[0].split(/\s+/).length);
+  expect(words).toEqual([...words].sort((a: number, b: number) => a - b));
+  expect(words[0]).toBeLessThan(0.3);
+  expect(words.at(-1)).toBeGreaterThan(duration * 0.7);
+  expect(words.at(-1)).toBeLessThan(duration);
+  expect(run("check.ts", dir).out).toContain("PASS");
+
+  // A misspelled voice is an error, not a reason to use another one.
+  const typo = run("render.ts", dir, process.env, ["--voice", "Prestn"]);
+  expect(typo.code).toBe(1);
+  expect(typo.out).toContain("no Phonon voice called Prestn; there are: Zoey");
 }, 180_000);
 
 test.skipIf(!hasVoice)("identical narration reuses one clip across slides, rerenders and reorders", () => {
@@ -581,6 +622,7 @@ test("doctor lists missing tools and rejects arguments", () => {
   expect(code).toBe(1);
   expect(out).toContain("missing kokoro model");
   expect(out).toContain("missing mermaid");
+  expect(out).toContain("note phonon model not set up");
   expect(doctor("--skill")).toMatchObject({ code: 1, out: expect.stringContaining("usage") });
 });
 

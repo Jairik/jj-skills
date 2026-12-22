@@ -8,7 +8,7 @@ describe("parseScene", () => {
   test("accepts a subtitled scene and defaults the voice", () => {
     const s = parseScene({ slides: [{ html: "01.html", subtitle: "One point." }] });
     expect(s.narrated).toBe(false);
-    expect(s.voice).toBe("af_heart");
+    expect(s.voice).toBe("Preston");
   });
 
   test("rejects more than 24 slides", () => {

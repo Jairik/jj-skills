@@ -177,7 +177,7 @@ const manifest = {
   fps: FPS,
   strip: STRIP,
   narrated,
-  ...(narrated ? { voice } : {}),
+  ...(voiced ? { voice: [...voiced.values()][0].voice } : {}),
   total,
   slides: timeline.slides.map((p, i) => ({
     slide: units[i].slide + 1,

@@ -13,7 +13,6 @@ import hashlib
 import json
 import os
 import sys
-import wave
 from pathlib import Path
 
 GAP = 0.25  # seconds of silence between sentences
@@ -36,6 +35,9 @@ for path, want in SHA256.items():
 import numpy as np  # noqa: E402  (after the cheap missing-model check)
 import onnxruntime as rt  # noqa: E402
 from kokoro_onnx import Kokoro  # noqa: E402
+
+sys.dont_write_bytecode = True  # no __pycache__ in the skill's folder
+from clip import write_clip  # noqa: E402
 
 
 def field(no: int, body: bytes) -> bytes:
@@ -91,14 +93,4 @@ for item in job["items"]:
         cues.append({"start": t, "end": t + len(samples) / rate, "text": text, "words": word_starts(said, timed)})
         parts.append(samples)
         t += len(samples) / rate
-    pcm = (np.clip(np.concatenate(parts), -1, 1) * 32767).astype("<i2").tobytes()
-    # Written aside, then renamed: a render that starts early never reads half a clip.
-    part = f'{item["out"]}.{os.getpid()}.part'
-    with wave.open(part, "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(rate)
-        w.writeframes(pcm)
-    os.replace(part, item["out"])
-    Path(part).write_text(json.dumps({"duration": t, "cues": cues}))
-    os.replace(part, item["out"] + ".json")
+    write_clip(item["out"], np.concatenate(parts), rate, cues)

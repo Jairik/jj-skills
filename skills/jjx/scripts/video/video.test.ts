@@ -449,7 +449,7 @@ test.skipIf(!hasVoice)("a random voice is chosen once per build; explicit voices
     { body: '<div class="box">one</div>', narration: "One short line." },
     { body: '<div class="box ok">two</div>', narration: "Another short line." },
   ]);
-  const voices = ["am_onyx", "am_adam", "am_liam", "af_heart", "am_santa", "bm_george"];
+  const voices = ["am_adam", "am_liam", "af_heart", "am_santa", "bm_george", "bm_lewis"];
   const first = run("render.ts", dir, process.env, ["--random-voice"]);
   expect(first.code).toBe(0);
   const picked = manifest(dir).voice;

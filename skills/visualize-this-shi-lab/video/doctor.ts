@@ -4,6 +4,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { hasPhonon } from "./acceleration.ts";
 import { findChromium } from "./chromium.ts";
 
 if (process.argv.length > 2) {
@@ -30,4 +31,6 @@ lines.push([models, `kokoro model (${kokoro})`, fix]);
 lines.push([existsSync(join(cache, "mermaid.min.js")), `mermaid (${join(cache, "mermaid.min.js")})`, fix]);
 
 for (const [ok, name, how] of lines) console.log(ok ? `ok ${name}` : `missing ${name}: ${how}`);
+// Optional: without it, Kokoro speaks.
+console.log(hasPhonon() ? "ok phonon model" : `note phonon model not set up, so Kokoro speaks instead: uv run --script ${join(import.meta.dir, "phonon.py")} --setup`);
 process.exit(lines.every(([ok]) => ok) ? 0 : 1);

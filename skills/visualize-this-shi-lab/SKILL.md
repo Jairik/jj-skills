@@ -33,7 +33,7 @@ You write the script; a worker only draws it. The words are where a wrong or mis
 
 1. From the repo root, run `bun <jjx>/scripts/config.ts` and `bun <video>/doctor.ts`. On config exit 2, follow the sibling `setup-jjx` skill and resume. Stop on a missing prerequisite. Use **`roles.worker`** and the Models mapping in `<jjx>/SKILL.md` for every worker, including its configured effort or `inherit`.
 2. Write `script.json` as below, with `"theme"` set to the user's choice or the config's `video.theme`, and `"motion"` the same way from `video.motion`, in `.jjx/videos/<slug>/` of the primary checkout, `<folder>` from here on.
-3. Start `bun <video>/script.ts <folder> --random-voice` in the background. It checks the script in a moment, then voices it while the slides are drawn. Fix any error and start it again before the next step.
+3. Start `bun <video>/script.ts <folder>` in the background. It checks the script in a moment, then voices it while the slides are drawn. Fix any error and start it again before the next step.
 4. Send the worker: "Follow `<video>/VISUALS.md`. Scene folder: `<folder>`. `<video>` is …", with absolute paths, the image files that exist or are being captured, and nothing else. The script already holds the facts.
 5. For an `after` UI change without usable captures, start a second worker **in parallel** on the same role. Agree on filenames and screen states up front, and put them in `show`. Give it only the capture task, worktree and absolute destinations inside `<folder>`. Use the repo's `verify` skill (fallback `run`) to capture the real screens. Never draw a guessed screen. If a screen could not be captured, say so on its slide and show the relevant diff.
 6. When workers are unavailable, do their work inline. If the worker reports a sentence its facts don't support, fix the script, not the fact. Then follow **Render and review** yourself.
@@ -60,13 +60,13 @@ You write the script; a worker only draws it. The words are where a wrong or mis
 - Start with the takeaway. One point per slide, one to three sentences each, with sentences of up to 35 words. Most should be under 20; use the room when a cause and its effect belong together, not to add a second point. Each later sentence adds something the picture can show.
 - Write for the ear; a local text-to-speech model reads it literally. Say what a symbol means: no file paths, punctuation-heavy identifiers, version strings, URLs or code. Those go in `show`: quote the diff lines, file names with their line counts, and test results the picture needs, copied exactly. The worker sees nothing else. Write numbers as words when the digits are ambiguous.
 - For every acronym, product name or term not pronounced as spelled, add it to `say`: `"SQL":"sequel"`, `"kubectl":"cube control"`, `"OAuth":"oh auth"`. Spell letter-by-letter acronyms with spaces. Captions keep the written word.
-- Set `voice` only when the user named one.
+- Set `voice` only when the user named one. The default is `Preston`, a Phonon voice; Kokoro takes over when Phonon is not set up. If it did, say so in the reply.
 
 For `before`, a plan's Mermaid diagrams or prototype HTML from `.jjx/prototypes/<slug>/` can be shown as they are. Name them in `show`, and point the worker at `SCENE.md`, Slide HTML.
 
 ## Render and review
 
-Run `bun <video>/render.ts <folder> --random-voice && bun <video>/check.ts <folder>`, once voicing has finished. The manifest records the voice.
+Run `bun <video>/render.ts <folder> && bun <video>/check.ts <folder>`, once voicing has finished. The manifest records the voice.
 
 Inspect `<folder>/build/check/contact.png` once. It shows every slide's final reveal. Check what each picture claims against the facts first: arrow directions, numbers, which side is before, and that each note is about the line it points at. Then readability and clipping. Inspect all cue frames of any failing or unclear slide. Correct problems, render and check again in the same folder.
 
