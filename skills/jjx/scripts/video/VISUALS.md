@@ -3,9 +3,9 @@
 You draw the pictures for a locked script. Read `script.json` in the scene folder: `facts` is everything that is true, and each slide has its `narration`, the `facts` it states, and sometimes `show`, what its picture must include. Write `visuals.json` next to it: a list with one object per slide, in order.
 
 - **Never write narration, and never change `script.json`.** Show only what the facts say. Copy numbers, names and code exactly.
-- These videos explain dense changes fast. Prefer the layout that shows the real thing (the code, the files, the calls, the results) over a slogan. Fill the slide with what the facts give; the voice covers the point, and the picture holds the detail.
+- These videos explain dense changes fast. Prefer the layout that shows the real thing (the code, the files, the calls, the results) over a slogan. Fill the slide with what the facts give; the voice covers the point, and the picture holds the detail. A viewer can pause: show the real lines around a change, exact values and limits, not a restatement of the heading. A card with three words in it is wasted space.
 - Pick the template that fits the point, from the table below. When none does, or the point needs two kinds of picture at once, build your own with `board`. Use at least three different layouts in a video of six or more slides.
-- `"cue": N` makes an element appear when the slide's sentence N starts, from 2 up. Give every sentence after the first something that appears. What the first sentence describes has no cue.
+- `"cue"` ties an element to the voice. Quote the narration, `"cue": "saves the job"`, and it lights up as those words are said. The words must be in the slide's narration exactly once, copied exactly. A number, `"cue": 2`, is the start of that sentence. **Aim for two or more cues in each sentence:** every thing the voice names lights up when it is named. What stays the background of the whole slide has no cue.
 - The script's `motion` says what a cue does. Outside `reveal`, everything is on screen from the start and a cue lights up, zooms to, or sets off its element. Place cues the same way in every style. Set `"motion"` on a slide only when the brief asks.
 - Draw what the narration means. Arrows follow the real direction: from cause to effect, from input to output.
 - `steps` is only for things that happen in that order. `arrow` in `compare` and `columns` means the left becomes, or leads to, the right; leave it out for two things side by side.
@@ -29,6 +29,7 @@ Reply with the path, then one line for each narration sentence its facts don't s
 | `flow` | how parts connect | `nodes`: `text`, `note`, `at`, `id`; `edges`: `from`, `to`, `label`; `grid` |
 | `columns` | code, a diff, a terminal, a screenshot | `columns` (up to 4), see below; `arrow` |
 | `diff` | a code change, explained line by line | `file`, `lines` (up to 22, each starting `+`, `-`, space or `@@`); `notes` (up to 5): `on`, `text`, `note` |
+| `trace` | how code works, run on one real example | `given` (the example), `file`, `lines` (up to 22, as in `diff`), `values` (up to 12): `on`, `value`, `note`; `result` |
 | `files` | which files changed, and how much | `files` (up to 10): `path`, `add`, `del`, `badge`, `note` |
 | `table` | cases against options, old and new behavior | `head` (2 to 6 column names), `rows` (up to 9): `label`, `cells` |
 | `sequence` | calls between parts, in order | `actors` (2 to 6), `messages` (up to 9): `from`, `to`, `text`, `note` |
@@ -42,7 +43,7 @@ Every layout also takes `kicker` (a small line above the heading), `transition` 
 
 In `flow`, `at` is [column, row] from 1, and `grid` [columns, rows] keeps the grid the same across slides. An edge names its boxes by `text`, or by `id`. A `chart` bar starts at zero and is labeled with its own `value`.
 
-In `diff`, `on` quotes text that is on exactly one of the `lines`; the note gets a number, and so does that line. Quote real code, only the lines that matter, and use the script's `show` when it has them. In `sequence`, a message from an actor to itself is a step it does alone. In `checks`, `result` is `pass`, `fail`, `untested` or `pending`, and sets the color.
+In `diff`, `on` quotes text that is on exactly one of the `lines`; the note gets a number, and so does that line. The note must be about that line; when no line shows it, leave the note out. A line takes one note. Quote real code, only the lines that matter, and use the script's `show` when it has them. In `trace`, `on` picks the line the same way, and the `value` appears at its end when its cue comes, like a debugger. A `value` is only what that line makes in the example, such as `goal = 89`; a comment about the code is not a value, so leave it to the voice. Give values in the order the code makes them, with cues in the same order. Use only values the facts or `show` give; never work one out yourself. Prefer `trace` over `diff` whenever the script gives an example with values. In `sequence`, a message from an actor to itself is a step it does alone. In `checks`, `result` is `pass`, `fail`, `untested` or `pending`, and sets the color.
 
 A column is one of: a card (`text`), code (`lines`, with `title` for its bar; a line's class can be `add`, `del` or `hl`), or a screenshot (`src`, with `callouts`: `text`, and `x`, `y` from 0 to 1 across the image). Each also takes `label` above, and `note` and `badge` below.
 
@@ -64,6 +65,8 @@ A column is one of: a card (`text`), code (`lines`, with `title` for its bar; a 
     { "label": "after", "title": "api.ts", "lines": [{ "text": "+ enqueue(job)", "class": "add" }], "note": "returns at once", "cue": 2 }] },
   { "layout": "diff", "heading": "Save first, answer at once", "file": "api.ts", "lines": ["@@ handle(job) @@", "-await process(job);", "+await queue.save(job);", "+wake(worker);", " return ok();"],
     "notes": [{ "on": "await process", "text": "The caller waited here", "class": "bad" }, { "on": "queue.save", "text": "On disk before the answer", "class": "ok", "cue": 2 }] },
+  { "layout": "trace", "heading": "How long to wait", "file": "retry.ts", "given": "third try, base 200 ms", "lines": [" const wait = base * 2 ** (tries - 1);", "+const capped = Math.min(wait, MAX);", " await sleep(capped);"],
+    "values": [{ "on": "const wait", "value": "800 ms", "cue": "doubles each time" }, { "on": "capped = Math.min", "value": "500 ms", "note": "MAX is 500", "class": "ok", "cue": "but the cap wins" }], "result": { "text": "sleeps 500 ms", "class": "ok", "cue": "half a second" } },
   { "layout": "files", "heading": "Two files", "files": [{ "path": "src/queue.ts", "add": 80, "badge": { "text": "new", "class": "ok" } }, { "path": "src/api.ts", "add": 2, "del": 1, "note": "calls the queue", "cue": 2 }] },
   { "layout": "table", "heading": "When a job fails", "head": ["", "Before", "After"], "rows": [{ "label": "Timeout", "cells": [{ "text": "lost", "class": "bad" }, { "text": "retried", "class": "ok" }] }, { "label": "Bad input", "cells": ["rejected", "rejected"], "cue": 2 }] },
   { "layout": "sequence", "heading": "One request", "actors": ["Caller", { "text": "API", "class": "accent" }, "Worker"], "messages": [{ "from": "Caller", "to": "API", "text": "send job" }, { "from": "API", "to": "API", "text": "save it" }, { "from": "API", "to": "Caller", "text": "accepted", "class": "ok" }, { "from": "API", "to": "Worker", "text": "wake", "cue": 2 }] },

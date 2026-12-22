@@ -78,7 +78,7 @@ test("sentences are laid end to end with a gap, and land in the track where thei
       const pcm = Buffer.alloc(44 + 2 * seconds * RATE);
       for (let i = 44; i < pcm.length; i += 2) pcm.writeInt16LE(level, i);
       writeFileSync(join(dir, name), pcm);
-      return { file: join(dir, name), duration: seconds };
+      return { file: join(dir, name), duration: seconds, words: [] };
     };
     const lines = sentences("One. Two.");
     const voiced = new Map([["One.", clip("1.wav", 1, 100)], ["Two.", clip("2.wav", 2, 200)]]);

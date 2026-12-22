@@ -30,6 +30,7 @@ export interface Slide extends Partial<LayoutFields> {
   narration?: string;
   transition?: string; // into this slide
   motion?: string; // instead of the video's own
+  part?: string; // the section it is in, for the strip that shows where the viewer is
 }
 export interface Scene {
   theme: string; // a key of THEMES

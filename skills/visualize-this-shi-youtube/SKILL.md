@@ -53,6 +53,8 @@ You write the script; a worker only draws it. The words are where a wrong or mis
 
 **Then the slides.** Give every fact a slide, or put it in `skip` with a reason. Skip what doesn't help the viewer at this depth, never what is awkward. When the facts don't fit the length, tell the user what was skipped. For a plan, show what each step changes and what is undecided.
 
+**Show it working.** For logic that is hard to follow, give one real example, and its values step by step: the input, what each important line makes of it, the result. Get them by running the code, never by working them out. Put the code and the values in `show`, and the values in a fact; the worker draws them beside the lines. Give each slide a `part`, the section it is in, one word: such as Problem, Cause, Fix, Result.
+
 **Then check it.** Reread each sentence against the facts it names. Cut every word they don't state: a cause, a "so", a "much", an "always". Keep the condition with its number.
 
 - Start with the takeaway. One point per slide, one to three sentences each, with sentences of up to 35 words. Most should be under 20; use the room when a cause and its effect belong together, not to add a second point. Each later sentence adds something the picture can show.
@@ -66,6 +68,6 @@ For `before`, a plan's Mermaid diagrams or prototype HTML from `.jjx/prototypes/
 
 Run `bun <video>/render.ts <folder> --random-voice && bun <video>/check.ts <folder>`, once voicing has finished. The manifest records the voice.
 
-Inspect `<folder>/build/check/contact.png` once. It shows every slide's final reveal. Check what each picture claims against the facts first: arrow directions, numbers, which side is before. Then readability and clipping. Inspect all cue frames of any failing or unclear slide. Correct problems, render and check again in the same folder.
+Inspect `<folder>/build/check/contact.png` once. It shows every slide's final reveal. Check what each picture claims against the facts first: arrow directions, numbers, which side is before, and that each note is about the line it points at. Then readability and clipping. Inspect all cue frames of any failing or unclear slide. Correct problems, render and check again in the same folder.
 
 Reply with the embedded `.jjx/videos/<slug>.mp4`, the check's last line, and one line naming the layout of each slide, such as "1 title · 2 diff · 3 board (own)", the theme and the motion, so the user can ask for a different one. Add what you skipped, if anything. Report a render failure in one line.

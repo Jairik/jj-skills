@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { parseScene, sentences } from "./scene.ts";
 import { openBuild, pickVoice, voiceArgs, voiceSentences } from "./voice.ts";
 
-interface ScriptSlide { facts: string[]; narration: string; show?: string }
+interface ScriptSlide { facts: string[]; narration: string; show?: string; part?: string }
 export interface Script {
   voice?: string;
   theme?: string;
@@ -42,7 +42,8 @@ export function parseScript(raw: unknown): Script {
       errors.push(`${n} must be an object`);
       return;
     }
-    extra(s, ["facts", "narration", "show"], n);
+    extra(s, ["facts", "narration", "show", "part"], n);
+    if (s.part !== undefined && !(filled(s.part) && (s.part as string).length <= 14)) errors.push(`${n}: part must be a name of at most 14 characters`);
     if (s.show !== undefined && typeof s.show !== "string") errors.push(`${n}: show must be a string`);
     if (!Array.isArray(s.facts) || !s.facts.length) {
       errors.push(`${n}: list the facts it states, e.g. "facts": ["F1"]`);
@@ -84,7 +85,8 @@ export function merge(script: Script, visuals: unknown): { voice?: string; theme
     const { id, ...picture } = v;
     if (id !== undefined && id !== i + 1) errors.push(`visual ${i + 1} has id ${id}; keep the script's order`);
     for (const k of ["narration", "subtitle"]) if (k in picture) errors.push(`visual ${i + 1}: the script is locked; remove "${k}"`);
-    return { ...picture, narration: script.slides[i]?.narration };
+    const part = script.slides[i]?.part;
+    return { ...picture, narration: script.slides[i]?.narration, ...(part ? { part } : {}) };
   });
   if (errors.length) throw new Error(errors.join("\n"));
   return { ...(script.voice === undefined ? {} : { voice: script.voice }), ...(script.theme === undefined ? {} : { theme: script.theme }), ...(script.motion === undefined ? {} : { motion: script.motion }), ...(script.say ? { say: script.say } : {}), slides };
@@ -94,7 +96,7 @@ export function merge(script: Script, visuals: unknown): { voice?: string; theme
 export function strayNumbers(script: Script, visuals: Obj[]): string[] {
   const numbers = (s: string) => s.match(/\d+(?:[.,:]\d+)*/g)?.map((n) => n.replace(/,(?=\d{3})/g, "")) ?? [];
   const known = new Set([...Object.values(script.facts), ...script.slides.map((s) => s.show ?? "")].flatMap(numbers));
-  const SHOWN = ["text", "title", "heading", "kicker", "label", "note", "badge", "value", "unit", "add", "del", "file"];
+  const SHOWN = ["text", "title", "heading", "kicker", "label", "note", "badge", "value", "unit", "add", "del", "file", "given", "result"];
   return visuals.flatMap((v, i) => {
     const found = new Set<string>();
     const walk = (x: unknown, key: string) => {

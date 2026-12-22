@@ -12,9 +12,9 @@ import { findChromium } from "./chromium.ts";
 import { captureLayouts } from "./capture-cache.ts";
 import { encode } from "./encode.ts";
 import { expand, type LayoutFields } from "./layout.ts";
-import { animate, flight } from "./motion.ts";
+import { animate, flight, placeCues } from "./motion.ts";
 import {
-  assFile, FPS, MAX_ANIM, parseScene, plan, sentences, SLIDE_HEIGHT, slideCues, STRIP, WIDTH, words, wordsAdded,
+  assFile, FPS, MAX_ANIM, NARRATION_DELAY, parseScene, plan, sentences, spoken, SLIDE_HEIGHT, slideCues, STRIP, WIDTH, words, wordsAdded,
 } from "./scene.ts";
 import { loadScene } from "./script.ts";
 import { THEMES } from "./themes.ts";
@@ -70,23 +70,30 @@ const { voice, lang } = voicing ? pickVoice(build, { flag, random, set }) : { vo
 if (voicing) console.log(`voice: ${voice}${lang === "en-gb" ? " (en-gb)" : ""}`);
 const speaking = voicing ? voiceSentences(build, spokenLines.flat(), { voice, lang, say }) : Promise.resolve(undefined);
 speaking.catch(() => {}); // reported with the capture's result below
-const lengths = motions.includes("live") && voicing ? await speaking.catch((e) => die(String(e))) : undefined;
+const lengths = voicing && motions.some((m) => m !== "reveal") ? await speaking.catch((e) => die(String(e))) : undefined;
 const said = (line: string) => lengths?.get(line)?.duration ?? words(line).length / 2.8;
+// When the voice reaches written word k of a sentence. `say` can turn one word into several.
+const wordAt = (line: string, k: number) => {
+  const at = k ? spoken(line.split(/\s+/).slice(0, k).join(" "), say).split(/\s+/).length : 0;
+  return NARRATION_DELAY + (lengths?.get(line)?.words[at] ?? at / 2.8);
+};
+const sections = [...new Set(slides.map((s) => s.part).filter((p) => p !== undefined))];
 
 // Report every bad slide at once, so one fix pass is enough.
 const problems: string[] = [];
 const pages = slides.map((s, i) => {
   try {
     if (s.html) return inside(s.html, "slide file");
-    const page = expand(s as LayoutFields, css, (f) => pathToFileURL(inside(f, "image")).href);
-    const cues = new Set(Array.from(page.matchAll(/ data-cue="(\d+)"/g), (m) => Number(m[1])));
+    const drawn = expand(s as LayoutFields, css, (f) => pathToFileURL(inside(f, "image")).href, { parts: sections, at: sections.indexOf(s.part!) });
+    const { page, times } = placeCues(drawn, spokenLines[i], wordAt, motions[i] === "reveal" || !narrated);
+    const cues = new Set(Array.from(page.matchAll(/ data-cue="(\d+)(?:\.\d+)?"/g), (m) => Number(m[1])).filter((n) => n > 1));
     for (const cue of cues) {
       const wrong = cueProblem(i, cue);
       if (wrong) problems.push(wrong);
     }
     const still = spokenLines[i].map((_, k) => k + 1).filter((k) => k > 1 && !cues.has(k));
     if (still.length && motions[i] === "reveal") notes.push(`slide ${i + 1}: nothing appears on sentence ${still.join(", ")}`);
-    put(join(build, `${id(i)}.html`), animate(page, narrated ? motions[i] : "reveal", spokenLines[i].map(said)));
+    put(join(build, `${id(i)}.html`), animate(page, narrated ? motions[i] : "reveal", spokenLines[i].map(said), times));
     return join(build, `${id(i)}.html`);
   } catch (e) {
     problems.push(`slide ${i + 1}: ${(e as Error).message}`);

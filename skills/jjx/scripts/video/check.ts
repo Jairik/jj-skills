@@ -4,7 +4,7 @@
 // - each hold, measured by matching the file's frames to the slide's still (not a still-frame
 //   detector) within its planned hold, is at least one second per three added words (narrated: or one second past the voice)
 // - narrated: each slide's voice is heard during its narration, and plays between its start and the end of its measured hold
-// - every caption cue shows in the strip below the slide, at the middle of its time on the hold
+// - every caption cue shows in the strip below the slide, at the middle of its time on the hold (the last one near its end)
 // Writes every cue frame and a contact sheet of the last frame per slide to build/check/. Exit 1 on failure.
 // A slide with data-cue reveals has a row per part: 2, then 2.3 from its third sentence.
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -125,7 +125,8 @@ async function inspect(s: any, i: number) {
       notes.push(`caption ${k + 1} is never up during the hold`);
       continue;
     }
-    const t = (from + to) / 2;
+    // Parts light up as they are said, so a part's last frame is taken at its end, when all of it shows.
+    const t = k === s.cues.length - 1 ? Math.max((from + to) / 2, to - 3 / fps) : (from + to) / 2;
     // Seek once for both the full-resolution caption strip and the review PNG.
     const png = join(build, "check", `${id}-${k + 1}.png`);
     const seek = Bun.spawn(["ffmpeg", "-v", "error", "-y", "-threads", "2", "-filter_threads", "1", "-ss", String(t), "-i", video,

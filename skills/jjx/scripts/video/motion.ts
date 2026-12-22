@@ -2,6 +2,8 @@
 // `reveal` hides a cued element until its sentence. In the others everything is on screen from the start.
 // The page gets each sentence's length, so motion can last as long as the words it goes with.
 
+import { esc } from "./parts.ts";
+
 export const MOTIONS: Record<string, string> = {
   reveal: "each part appears when it is said",
   spotlight: "everything is there; what is being said is lit and the rest dims",
@@ -15,13 +17,14 @@ body { overflow: hidden; } .layout { transform-origin: -64px -64px; }`;
 
 // Runs once the slide's own layout is final. window.jjxBeat(n) starts sentence n's motion; chromium.ts calls it
 // where a reveal would happen. Only script-made animations are used, so each beat's can be stepped on their own.
-function page(motion: string, say: number[]) {
+// A beat is a sentence, 2, or a phrase inside one, 2.01; `times` says when in its sentence a phrase is reached.
+function page(motion: string, say: number[], times: Record<string, number>) {
   const layout = document.querySelector<HTMLElement>(".layout")!;
   const main = layout.querySelector<HTMLElement>(".main")!;
   type El = HTMLElement & { o?: number };
   const own = (e: Element) => Number((e as HTMLElement).dataset.beat ?? 0);
   const beats = [...new Set([...layout.querySelectorAll("[data-beat]")].map(own))].sort((a, b) => a - b);
-  const PARTS = ".box:not(.actor), .code, .patch .line, .event, .bar-row, .file, .check, tr, .item, .tag, .msg, .badge, .band, .edge-label, .arrow, .layout > svg path";
+  const PARTS = ".box:not(.actor), .code, .patch .line, .event, .bar-row, .file, .check, tr, .item, .tag, .msg, .badge, .band, .edge-label, .arrow, .val, .spot, .io, .layout > svg path";
   const live = motion === "live";
   const morph = live && main.classList.contains("diff");
   // What lights up or dims as one piece. Something inside a cued part, or inside a part that holds no cues, follows it.
@@ -31,14 +34,18 @@ function page(motion: string, say: number[]) {
     const outer = e.parentElement?.closest(`[data-beat], ${PARTS}`);
     return !outer || (!outer.matches("[data-beat]") && !!outer.querySelector("[data-beat]"));
   });
-  const lit = (e: Element, n: number) => own(e) === n || !!e.querySelector(`[data-beat="${n}"]`) || (n === 1 && !own(e));
+  // A sentence's phrases light up one after another and stay lit until it ends.
+  const now = (b: number, n: number) => b > 0 && Math.floor(b) === Math.floor(n) && b <= n;
+  const lit = (e: Element, n: number) => now(own(e), n) || [...e.querySelectorAll("[data-beat]")].some((x) => now(own(x), n)) || (n < 2 && !own(e));
   const run = (e: Element, frames: Keyframe[], seconds: number, delay = 0, easing = "cubic-bezier(0.45, 0, 0.2, 1)") =>
-    e.animate(frames, { duration: seconds * 1000, delay: delay * 1000, fill: "both", easing });
-  const level = (e: Element, n: number) => (lit(e, n) ? 1 : own(e) > n ? 0.35 : 0.5);
-  const light = (n: number) => {
+    e.animate(frames, { duration: seconds * 1000, delay: delay * 1000, fill: delay ? "forwards" : "both", easing });
+  // Waiting parts stay readable: the viewer may look ahead. A traced value isn't known until its line has run.
+  const traced = main.classList.contains("trace");
+  const level = (e: Element, n: number) => (lit(e, n) ? 1 : own(e) > n ? (traced ? 0 : 0.6) : traced ? 1 : 0.75);
+  const light = (n: number, delay: number) => {
     for (const e of units) {
       const to = level(e, n);
-      if (e.o !== to) run(e, [{ opacity: e.o ?? 1 }, { opacity: to }], 0.45);
+      if (e.o !== to) run(e, [{ opacity: e.o ?? 1 }, { opacity: to }], 0.45, delay);
       e.o = to;
     }
   };
@@ -55,21 +62,21 @@ function page(motion: string, say: number[]) {
     }
     return r;
   };
-  const aim = (next: typeof view) => {
+  const aim = (next: typeof view, delay: number) => {
     const css = (v: typeof view) => `translate(${v.x}px, ${v.y}px) scale(${v.s})`;
-    run(layout, [{ transform: css(view) }, { transform: css(next) }], 1.1);
+    run(layout, [{ transform: css(view) }, { transform: css(next) }], 1.1, delay);
     view = next;
   };
-  const move = (n: number) => {
+  const move = (n: number, delay: number) => {
     const at = [...layout.querySelectorAll(`[data-beat="${n}"]`)].map(place).filter((r) => r !== null);
-    if (!at.length) return aim({ x: 0, y: 0, s: 1 });
+    if (!at.length) return aim({ x: 0, y: 0, s: 1 }, delay);
     const [x0, y0] = [Math.min(...at.map((r) => r.x)), Math.min(...at.map((r) => r.y))];
     const [x1, y1] = [Math.max(...at.map((r) => r.x + r.w)), Math.max(...at.map((r) => r.y + r.h))];
     const s = Math.min(1920 / (x1 - x0 + 220), 960 / (y1 - y0 + 200), 1.9);
     // A slight zoom only crops the heading, so what fills most of the slide is shown whole.
-    if (s < 1.25) return aim({ x: 0, y: 0, s: 1 });
+    if (s < 1.25) return aim({ x: 0, y: 0, s: 1 }, delay);
     const hold = (v: number, size: number) => Math.min(0, Math.max(size - size * s, v));
-    aim({ s, x: hold(960 - ((x0 + x1) / 2) * s, 1920), y: hold(480 - ((y0 + y1) / 2) * s, 960) });
+    aim({ s, x: hold(960 - ((x0 + x1) / 2) * s, 1920), y: hold(480 - ((y0 + y1) / 2) * s, 960) }, delay);
   };
 
   // Old code first. On its sentence the removed lines redden and close up while the new ones open.
@@ -104,11 +111,13 @@ function page(motion: string, say: number[]) {
     into.append(d);
     return d;
   };
-  const travel = (n: number) => {
+  const travel = (n: number, delay: number) => {
+    // A beat lasts until the next one in its sentence.
+    const length = Math.max(0.6, (beats.filter((b) => b > n && Math.floor(b) === Math.floor(n)).map((b) => times[b])[0] ?? say[Math.floor(n) - 1] ?? 2) - (times[n] ?? 0));
     const sent = [...main.querySelectorAll<El>(".msg")].filter((m) => own(m) === n || (n === 1 && !own(m)));
-    const slot = Math.max(0.5, (say[n - 1] ?? 2) / Math.max(1, sent.length));
+    const slot = Math.max(0.5, length / Math.max(1, sent.length));
     sent.forEach((m, i) => {
-      const [at, back] = [(n === 1 ? 0.3 : 0) + i * slot, m.classList.contains("back")];
+      const [at, back] = [delay + (n === 1 ? 0.3 : 0) + i * slot, m.classList.contains("back")];
       run(m, [{ opacity: 0.35 }, { opacity: 1 }], 0.25, at);
       const wire = m.querySelector<HTMLElement>(".wire");
       if (!wire) {
@@ -126,11 +135,11 @@ function page(motion: string, say: number[]) {
       const d = dot(layout);
       d.style.color = getComputedStyle(p).color;
       const go = [{ left: `${x0}px`, top: `${y0}px`, opacity: 1 }, { left: `${x1}px`, top: `${y1}px`, opacity: 1, offset: 0.9 }, { left: `${x1}px`, top: `${y1}px`, opacity: 0 }];
-      for (let k = 0; k < Math.max(1, Math.floor((say[n - 1] ?? 1) / 0.9)); k++) run(k ? d.parentElement!.appendChild(d.cloneNode() as Element) : d, go, 0.8, 0.3 + k * 0.9, "ease-in-out");
+      for (let k = 0; k < Math.max(1, Math.floor(length / 0.9)); k++) run(k ? d.parentElement!.appendChild(d.cloneNode() as Element) : d, go, 0.8, delay + 0.3 + k * 0.9, "ease-in-out");
     }
     for (const b of main.querySelectorAll<HTMLElement>(".bar-row")) {
       const holder = b.closest<HTMLElement>("[data-beat]");
-      if (n > 1 && holder && own(holder) === n) run(b.querySelector(".fill")!, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], 1);
+      if (n > 1 && holder && own(holder) === n) run(b.querySelector(".fill")!, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], 1, delay);
     }
   };
   if (live) {
@@ -146,21 +155,54 @@ function page(motion: string, say: number[]) {
     if (e.o < 1) e.style.opacity = String(e.o);
   }
   const w = window as unknown as { jjxBeats: number[]; jjxBeat: (n: number) => void };
-  w.jjxBeats = beats;
-  w.jjxBeat = (n) => {
-    light(n);
-    if (motion === "camera") move(n);
-    if (live) travel(n);
-    if (morph && n === change) morphCode(0.1);
+  const beat = (n: number) => {
+    const delay = times[n] ?? 0;
+    light(n, delay);
+    if (motion === "camera") move(n, delay);
+    if (live) travel(n, delay);
+    if (morph && n === change) morphCode(delay + 0.1);
   };
-  if (live) travel(1);
+  const inside = (n: number) => beats.filter((b) => Math.floor(b) === n);
+  w.jjxBeats = [...new Set(beats.map(Math.floor))].filter((n) => n > 1);
+  w.jjxBeat = (n) => inside(n).forEach(beat);
+  if (live) travel(1, 0);
   if (morph && change === 1) morphCode(1);
+  inside(1).forEach(beat);
+}
+
+// Turns each cue that quotes the narration into its beat. The words must be there exactly once, so a cue can't
+// land on the wrong sentence. `whole` (reveal) keeps only the sentence.
+export function placeCues(html: string, lines: string[], wordAt: (line: string, word: number) => number, whole: boolean): { page: string; times: Record<string, number> } {
+  const escaped = lines.map(esc);
+  const found = new Map<string, { n: number; word: number }>();
+  for (const [, cue] of html.matchAll(/ data-cue="([^"]+)"/g)) {
+    if (/^\d+$/.test(cue) || found.has(cue)) continue;
+    const hits = escaped.flatMap((l, i) => l.split(cue).slice(0, -1).map((_, k, all) => ({ n: i + 1, word: all.slice(0, k + 1).join(cue).split(/\s+/).length - 1 })));
+    if (hits.length !== 1) throw new Error(`cue "${cue}" is in the narration ${hits.length} times; quote words that are there exactly once`);
+    found.set(cue, hits[0]);
+  }
+  const times: Record<string, number> = {};
+  const keys = new Map<string, string>();
+  for (const n of new Set([...found.values()].map((f) => f.n))) {
+    const order = [...new Set([...found.values()].filter((f) => f.n === n).map((f) => f.word))].sort((a, b) => a - b);
+    for (const [cue, f] of found) {
+      if (f.n !== n) continue;
+      const key = whole || (n > 1 && f.word === 0) ? String(n) : String(+(n + (order.indexOf(f.word) + 1) / 100).toFixed(2));
+      keys.set(cue, key);
+      if (key.includes(".")) times[key] = +wordAt(lines[n - 1], f.word).toFixed(3);
+    }
+  }
+  const page = html.replace(/ data-cue="([^"]+)"/g, (all, cue) => {
+    const key = keys.get(cue);
+    return key === undefined ? all : key === "1" ? "" : ` data-cue="${key}"`;
+  });
+  return { page, times };
 }
 
 // The page of a layout slide, set in motion. A `reveal` page is returned as it is.
-export function animate(html: string, motion: string, say: number[]): string {
+export function animate(html: string, motion: string, say: number[], times: Record<string, number> = {}): string {
   if (motion === "reveal") return html;
-  const run = `<script>window.slideReady = window.slideReady.then(() => (${page.toString()})(${JSON.stringify(motion)}, ${JSON.stringify(say.map((t) => +t.toFixed(3)))}));</script>`;
+  const run = `<script>window.slideReady = window.slideReady.then(() => (${page.toString()})(${JSON.stringify(motion)}, ${JSON.stringify(say.map((t) => +t.toFixed(3)))}, ${JSON.stringify(times)}));</script>`;
   // The map lands on a finished slide, so nothing builds in there.
   const still = motion === "map" ? ".layout * { animation: none !important; } .layout path { stroke-dashoffset: 0 !important; }" : "";
   return html.replaceAll(' data-cue="', ' data-beat="').replace("</head>", `<style>${CSS}${still}</style></head>`).replace("</body>", `${run}</body>`);

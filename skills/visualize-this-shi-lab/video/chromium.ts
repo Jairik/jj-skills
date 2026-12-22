@@ -2,7 +2,7 @@
 // Captures a slide's build-in animation frame by frame: every animation is paused,
 // then seeked, so frames are deterministic and the last frame is the still slide.
 // A slide loads files only from the scene root: no network, no other files.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -101,15 +101,18 @@ export function opaque(png: Buffer): Buffer {
 
 // In-page helpers. Each part seeks only the animations that started with it.
 const HELPERS = `window.__jjx = {
-  seen: new Set(), anims: [],
+  seen: new Set(), anims: [], spans: [],
   start() {
     this.anims = document.getAnimations().filter((a) => !this.seen.has(a));
     let end = 0;
+    this.spans = [];
     for (const a of this.anims) {
       this.seen.add(a);
       a.pause();
-      const t = a.effect?.getComputedTiming().endTime;
+      const c = a.effect?.getComputedTiming();
+      const t = c?.endTime;
       if (Number.isFinite(t)) end = Math.max(end, t);
+      if (c) this.spans.push([c.delay, t]);
     }
     return end / 1000;
   },
@@ -117,6 +120,8 @@ const HELPERS = `window.__jjx = {
     for (const a of this.anims) a.currentTime = ms;
     return new Promise((r) => requestAnimationFrame(() => r(0)));
   },
+  // Whether anything moves between two times. Motion waits for its word, so a sentence has long still stretches.
+  moves(from, to) { return this.spans.some(([a, b]) => a < to && b > from); },
   frame: () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
   // The sentences on which something happens: reveals, or the beats of another motion style (motion.ts).
   cues: () => window.jjxBeats ?? [...new Set([...document.querySelectorAll("[data-cue]")].map((e) => Number(e.dataset.cue)))].sort((a, b) => a - b),
@@ -258,11 +263,17 @@ export async function launch(bin: string, timeout = 30_000): Promise<Browser> {
           const animSeconds = Math.min(end, maxAnim);
           const frames = Math.max(1, Math.ceil(animSeconds * fps) + 1);
           mkdirSync(join(outDir, String(k)), { recursive: true });
+          const file = (f: number) => join(outDir, String(k), `${String(f).padStart(4, "0")}.png`);
           for (let f = 0; f < frames; f++) {
-            await evaluate(sessionId, `__jjx.seek(${Math.min(f / fps, animSeconds) * 1000})`);
+            const [was, now] = [((f - 1) / fps) * 1000, Math.min(f / fps, animSeconds) * 1000];
+            if (f && !(await evaluate(sessionId, `__jjx.moves(${was}, ${now})`))) {
+              linkSync(file(f - 1), file(f));
+              continue;
+            }
+            await evaluate(sessionId, `__jjx.seek(${now})`);
             // These PNGs are transient, so favor capture speed over compression.
             const { data } = await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true }, sessionId);
-            writeFileSync(join(outDir, String(k), `${String(f).padStart(4, "0")}.png`), opaque(Buffer.from(data, "base64")));
+            writeFileSync(file(f), opaque(Buffer.from(data, "base64")));
           }
           // An <img>'s words aren't text, so a screenshot never counts toward the hold.
           parts.push({ cue, frames, text: await evaluate(sessionId, "document.body ? document.body.innerText : ''") });

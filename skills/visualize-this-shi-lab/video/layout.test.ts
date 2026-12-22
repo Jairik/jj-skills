@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { esc, expand, LAYOUTS, type LayoutFields } from "./layout.ts";
 import { code } from "./parts.ts";
-import { animate, flight, MOTIONS } from "./motion.ts";
+import { placeCues, animate, flight, MOTIONS } from "./motion.ts";
 import { parseScene, plan } from "./scene.ts";
 import { THEMES } from "./themes.ts";
 
@@ -29,8 +29,8 @@ describe("layouts", () => {
     expect(esc(`<>&"'`)).toBe("&lt;&gt;&amp;&quot;&#39;");
   });
 
-  test("a cue must be a sentence number from 2", () => {
-    expect(() => page({ layout: "title", title: { text: "x", cue: '2"><script>' as any } })).toThrow("cue must be a sentence number from 2");
+  test("a cue is a sentence number from 2, or quoted words, escaped", () => {
+    expect(page({ layout: "title", title: { text: "x", cue: '2"><script>' } })).toContain(' data-cue="2&quot;&gt;&lt;script&gt;"');
     expect(() => page({ layout: "title", title: { text: "x", cue: 1 } })).toThrow("title: cue must be a sentence number from 2");
     expect(body({ layout: "title", title: "Hi", text: { text: "there", class: "muted new", cue: 2 } })).toContain(
       '<div class="sub muted new" data-cue="2">there</div>',
@@ -160,6 +160,7 @@ describe("dense templates", () => {
     expect(html).toContain('<span class="line hunk">@@ f @@</span>');
     expect(bad({ layout: "diff", lines, notes: [{ on: "(1)", text: "x" }] })).toThrow('notes[0]: "(1)" is on 2 lines');
     expect(bad({ layout: "diff", lines, notes: [{ on: "gone", text: "x" }] })).toThrow("is on 0 lines");
+    expect(bad({ layout: "diff", lines, notes: [{ on: "+fresh", text: "x" }, { on: "fresh(1)", text: "y" }] })).toThrow("already has a note");
     expect(bad({ layout: "diff", lines: Array(23).fill("+x") })).toThrow("at most 22 lines");
   });
 
@@ -261,8 +262,28 @@ describe("motion styles", () => {
       const moved = animate(html, m, [1, 1.23456]);
       expect(moved).not.toContain(' data-cue="');
       expect(moved).toContain(' data-beat="2"');
-      expect(moved).toContain(`("${m}", [1,1.235]))`);
+      expect(moved).toContain(`("${m}", [1,1.235], {}))`);
     }
+  });
+
+  test("a cue that quotes the narration becomes a timed beat of its sentence", () => {
+    const lines = ["It saves the job, then it answers.", "The worker wakes."];
+    const at = (_: string, word: number) => word / 2;
+    const tag = (cue: string) => `<b data-cue="${cue}"></b>`;
+    const { page: p, times } = placeCues(tag("it answers") + tag("saves") + tag("The worker") + tag("wakes") + tag("2"), lines, at, false);
+    expect(p).toBe(tag("1.02") + tag("1.01") + tag("2") + tag("2.02") + tag("2"));
+    expect(times).toEqual({ "1.01": 0.5, "1.02": 2.5, "2.02": 1 });
+    // `reveal` keeps only the sentence; the first one's parts are there from the start.
+    expect(placeCues(tag("saves") + tag("wakes"), lines, at, true)).toEqual({ page: "<b></b>" + tag("2"), times: {} });
+    expect(() => placeCues(tag("the"), ["the job and the worker"], at, false)).toThrow("in the narration 2 times");
+    expect(() => placeCues(tag("sleeps"), lines, at, false)).toThrow("in the narration 0 times");
+  });
+
+  test("a trace puts each value on the line that makes it", () => {
+    const t = { layout: "trace", given: "x = 2", lines: [" const y = x * 2;", "+return y;"], values: [{ on: "y = x", value: "4", cue: "doubled" }] };
+    expect(page(t)).toMatch(/x \* 2;<b class="val accent" data-cue="doubled">4<\/b><\/span>/);
+    expect(() => page({ ...t, values: [{ on: "y", value: "4" }] })).toThrow("is on 2 lines");
+    expect(() => page({ ...t, given: undefined })).toThrow("needs given");
   });
 
   test("a flight starts on one slide and ends on the next", () => {

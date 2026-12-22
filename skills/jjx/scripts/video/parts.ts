@@ -2,8 +2,9 @@
 // (layout.ts) shows one component large; a `board` slide puts several on a grid. See VISUALS.md.
 
 // A text field is a string, or { text, class, cue } to color, move, or cue it.
-export type Text = string | { text: string; class?: string; cue?: number };
-export interface Item { class?: string; cue?: number }
+export type Text = string | { text: string; class?: string; cue?: Cued };
+export type Cued = number | string; // a sentence number, or words quoted from the narration
+export interface Item { class?: string; cue?: Cued }
 export interface Bar extends Item { label: string; value: number }
 export interface FileRow extends Item { path: string; add?: number; del?: number; badge?: Text; note?: Text }
 export interface Row extends Item { label: Text; cells: Text[] }
@@ -33,12 +34,13 @@ export function classes(c: unknown, where: string): string {
 }
 export const cueAttr = (cue: unknown, where: string) => {
   if (cue === undefined) return "";
-  if (!(Number.isInteger(cue) && (cue as number) >= 2)) fail(`${where}: cue must be a sentence number from 2`);
+  if (typeof cue === "string" && cue.trim()) return ` data-cue="${esc(cue.trim())}"`; // motion.ts finds the words
+  if (!(Number.isInteger(cue) && (cue as number) >= 2)) fail(`${where}: cue must be a sentence number from 2, or words quoted from the narration`);
   return ` data-cue="${cue}"`;
 };
 export const str = (v: unknown, where: string): string => (typeof v === "string" ? v : fail(`${where} must be a string`));
 // <tag class="base cls" data-cue=N>text</tag>; N is its own cue, else the cue of what holds it.
-export function el(tag: string, base: string, t: Text | undefined, where: string, cue?: number): string {
+export function el(tag: string, base: string, t: Text | undefined, where: string, cue?: Cued): string {
   if (t === undefined) return "";
   const o = t && typeof t === "object" ? t : { text: t as string };
   only(o, ["text", "class", "cue"], where);
@@ -82,7 +84,7 @@ export function codeLines(lines: Text[] | undefined, title: Text | undefined, wh
 }
 
 // A unified diff, colored by each line's first character. `marks` (line -> html) puts something on a line.
-export function diffLines(lines: string[] | undefined, title: Text | undefined, where: string, marks = new Map<number, string>()): string {
+export function diffLines(lines: string[] | undefined, title: Text | undefined, where: string, marks = new Map<number, string>(), after = new Map<number, string>()): string {
   const all = Array.isArray(lines) && lines.length ? lines : fail(`${where} must be a list of diff lines`);
   if (all.length > 22) fail(`${where}: use at most 22 lines; show the ones that matter`);
   const kinds: Record<string, string> = { "+": " add", "-": " del", "@": " hunk" };
@@ -90,7 +92,7 @@ export function diffLines(lines: string[] | undefined, title: Text | undefined, 
     str(l, `${where}[${k}]`);
     const kind = kinds[l[0]] ?? "";
     const body = kind === " hunk" ? esc(l) : `<i class="sign">${esc(l.slice(0, 1) || " ")}</i>${code(l.slice(1))}`;
-    return `<span class="line${kind}">${marks.get(k) ?? ""}${body}</span>`;
+    return `<span class="line${kind}">${marks.get(k) ?? ""}${body}${after.get(k) ?? ""}</span>`;
   }).join("");
 }
 

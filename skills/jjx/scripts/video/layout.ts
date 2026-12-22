@@ -2,12 +2,12 @@
 // writes the page from them. All field text is escaped, and a field or class a layout doesn't know is
 // an error, so nothing a worker wrote is dropped without a word. See VISUALS.md.
 import {
-  attrs, type Bar, barRows, type Check, checkRows, classes, codeLines, cueAttr, diffLines, el, esc, fail, type FileRow, fileRows,
+  attrs, type Bar, barRows, type Check, checkRows, classes, codeLines, type Cued, cueAttr, diffLines, el, esc, fail, type FileRow, fileRows,
   type Item, list, only, PART_FIELDS, type Parts, parts, PARTS_CSS, type Row, str, table, type Text,
 } from "./parts.ts";
 export { esc };
 
-export const LAYOUTS = ["title", "number", "compare", "steps", "timeline", "chart", "flow", "columns", "diff", "files", "table", "sequence", "checks", "layers", "board"];
+export const LAYOUTS = ["title", "number", "compare", "steps", "timeline", "chart", "flow", "columns", "diff", "trace", "files", "table", "sequence", "checks", "layers", "board"];
 
 interface Stat extends Item { value: string; label?: Text; note?: Text }
 interface Side extends Item { label?: Text; text?: Text; items?: Text[]; badge?: Text }
@@ -20,8 +20,9 @@ interface Column extends Item {
   label?: Text; text?: string; note?: Text; title?: Text; lines?: Text[]; src?: string; callouts?: Callout[]; badge?: Text;
 }
 interface DiffNote extends Item { on: string; text: string; note?: Text }
+interface Value extends Item { on: string; value: string; note?: Text }
 interface Message extends Item { from: string; to: string; text: string; note?: Text }
-interface Layer extends Item { label: Text; items: (Text | { text: string; note?: Text; class?: string; cue?: number })[] }
+interface Layer extends Item { label: Text; items: (Text | { text: string; note?: Text; class?: string; cue?: Cued })[] }
 export interface Panel extends Item, Parts { at: [number, number]; span?: [number, number]; id?: string; label?: Text }
 export interface LayoutFields {
   layout: string;
@@ -36,6 +37,7 @@ export interface LayoutFields {
   columns?: Column[]; // columns
   arrow?: boolean; // compare, columns
   file?: Text; lines?: string[]; notes?: DiffNote[]; // diff
+  given?: Text; values?: Value[]; result?: Text; // trace, with file and lines
   files?: FileRow[]; // files
   head?: Text[]; rows?: Row[]; // table
   actors?: Text[]; messages?: Message[]; // sequence
@@ -197,6 +199,20 @@ const CSS = `
 .dot i { color: var(--card); font-style: normal; }
 .spot { position: absolute; inset: 0; background: color-mix(in srgb, currentColor 13%, transparent); box-shadow: inset 5px 0 currentColor; }
 .spot .dot { position: absolute; right: 0.6em; top: 50%; transform: translateY(-50%); }
+
+/* A long line wraps under its own code, so the value stays beside it. */
+.trace { display: flex; flex-direction: column; justify-content: safe center; gap: 0.6em; }
+.trace .code { flex: none; font-size: 0.82em; line-height: 1.5; padding: 1em 1.2em; overflow: hidden; }
+.trace .patch .line { width: auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 5em; text-indent: -3.8em; }
+.trace .line > * { text-indent: 0; }
+.io { display: flex; align-items: baseline; gap: 0.9em; font-weight: 600; font-size: 0.9em; }
+.io .label { flex: 0 0 6.5em; }
+.val { display: inline-block; font: 700 0.95em/1.25 var(--mono); margin-left: 1em; padding: 0.02em 0.55em; border: 2px solid currentColor; border-radius: var(--tag-radius); background: color-mix(in srgb, currentColor 14%, var(--code)); white-space: normal; }
+.val .why { font: 500 0.8em/1.2 var(--body); font-style: normal; margin-left: 0.6em; color: var(--fg); }
+.where-am-i { position: absolute; top: 60px; right: 64px; display: flex; gap: 10px; font: 500 22px/1 var(--mono); color: var(--muted); }
+.where-am-i span { padding: 8px 14px; border-radius: 999px; border: 2px solid transparent; }
+.where-am-i .past { color: var(--fg); }
+.where-am-i .here { color: var(--accent); border-color: currentColor; }
 
 .sequence { display: grid; row-gap: 0.2em; }
 .main .actor { margin: 0 12px; text-align: center; padding: 0.45em 0.6em; z-index: 1; }
@@ -373,14 +389,34 @@ function diff(f: LayoutFields): Body {
     const on = str(n.on, `${w}.on`);
     const hits = lines.flatMap((l, k) => (typeof l === "string" && on.trim() && l.includes(on) ? [k] : []));
     if (hits.length !== 1) fail(`${w}: "${on}" is on ${hits.length} lines; quote text that is on exactly one, with its + or - if needed`);
+    if (marks.has(hits[0])) fail(`${w}: "${on}" is on a line that already has a note; merge the two, or drop the one that isn't about this line`);
     const kind = classes(n.class, w) || "accent";
-    marks.set(hits[0], `${marks.get(hits[0]) ?? ""}<b class="spot ${kind}"${cueAttr(n.cue, w)}><b class="dot"><i>${i + 1}</i></b></b>`);
+    marks.set(hits[0], `<b class="spot ${kind}"${cueAttr(n.cue, w)}><b class="dot"><i>${i + 1}</i></b></b>`);
     return `<div ${attrs("box", { ...n, class: kind }, i, w)} data-fit><b class="dot"><i>${i + 1}</i></b><div>${esc(str(n.text, `${w}.text`))}${el("span", "note", n.note, `${w}.note`)}</div></div>`;
   });
   // Long lines get the full width, with the notes in a row below.
   const wide = cards.length && Math.max(...lines.map((l) => l.length)) > 62;
   const pane = `<div class="code patch" data-fit>${diffLines(lines, f.file, "lines", marks)}</div>`;
   return { cls: "", max: 40, min: 24, main: `<div class="main diff${cards.length ? (wide ? " wide" : "") : " alone"}">${pane}${cards.length ? `<div class="notes" data-fit>${cards.join("")}</div>` : ""}</div>` };
+}
+
+// Code with one real example run through it: each value sits at the end of the line that makes it.
+function trace(f: LayoutFields): Body {
+  const lines = Array.isArray(f.lines) ? f.lines : fail("trace: needs lines");
+  if (f.given === undefined) fail("trace: needs given, the example that is run");
+  const [marks, after] = [new Map<number, string>(), new Map<number, string>()];
+  list(f.values, "values", 12, ["on", "value", "note", "class", "cue"]).forEach((v, i) => {
+    const w = `values[${i}]`;
+    const on = str(v.on, `${w}.on`);
+    const hits = lines.flatMap((l, k) => (typeof l === "string" && on.trim() && l.includes(on) ? [k] : []));
+    if (hits.length !== 1) fail(`${w}: "${on}" is on ${hits.length} lines; quote text that is on exactly one, with its + or - if needed`);
+    const [k, kind, at] = [hits[0], classes(v.class, w) || "accent", cueAttr(v.cue, w)];
+    marks.set(k, `${marks.get(k) ?? ""}<b class="spot ${kind}"${at}></b>`);
+    after.set(k, `${after.get(k) ?? ""}<b class="val ${kind}"${at}>${esc(str(v.value, `${w}.value`))}${el("i", "why", v.note, `${w}.note`)}</b>`);
+  });
+  const end = f.result === undefined ? "" : `<div class="io out"><span class="label">result</span>${el("div", "said", f.result, "result")}</div>`;
+  return { cls: "", max: 52, min: 24, main: `<div class="main trace"><div class="io"><span class="label">example</span>${el("div", "said", f.given, "given")}</div>` +
+    `<div class="code patch" data-fit>${diffLines(lines, f.file, "lines", marks, after)}</div>${end}</div>` };
 }
 
 const files = (f: LayoutFields): Body => ({ cls: "", max: 44, min: 24, main: `<div class="main files">${fileRows(f.files, "")}</div>` });
@@ -460,25 +496,27 @@ function board(f: LayoutFields, url: (file: string) => string): Body {
 const FIELDS: Record<string, string[]> = {
   title: ["title", "text", "points"], number: ["heading", "stats"], compare: ["heading", "sides", "arrow"], steps: ["heading", "steps"],
   timeline: ["heading", "events"], chart: ["heading", "bars", "unit", "max"], flow: ["heading", "nodes", "edges", "grid"], columns: ["heading", "columns", "arrow"],
-  diff: ["heading", "file", "lines", "notes"], files: ["heading", "files"], table: ["heading", "head", "rows"], sequence: ["heading", "actors", "messages"],
+  diff: ["heading", "file", "lines", "notes"], trace: ["heading", "file", "given", "lines", "values", "result"], files: ["heading", "files"], table: ["heading", "head", "rows"], sequence: ["heading", "actors", "messages"],
   checks: ["heading", "checks"], layers: ["heading", "layers"], board: ["heading", "grid", "panels", "links"],
 };
 const SLIDE = ["layout", "kicker", "transition", "motion"]; // every layout takes these
-const SPOKEN = ["narration", "subtitle"]; // parseScene checks these; never drawn
+const SPOKEN = ["narration", "subtitle", "part"]; // parseScene checks these; never drawn
 
 // The page for a layout slide. `css` is the base styles, put in up front so the arrows are drawn on the
 // final layout; `url` gives the URL a screenshot's `src` loads from.
-export function expand(f: LayoutFields, css: string, url: (file: string) => string): string {
+export function expand(f: LayoutFields, css: string, url: (file: string) => string, rail: { parts: string[]; at: number } = { parts: [], at: 0 }): string {
   const fields = FIELDS[f.layout] ?? fail(`layout must be one of ${LAYOUTS.join(", ")}`);
   only(Object.fromEntries(Object.entries(f).filter(([k]) => !SPOKEN.includes(k))), [...SLIDE, ...fields], f.layout);
   const make: Record<string, () => Body> = {
     title: () => title(f), number: () => number(f), compare: () => compare(f), steps: () => steps(f),
     timeline: () => timeline(f), chart: () => chart(f), flow: () => flow(f), columns: () => columns(f, url),
-    diff: () => diff(f), files: () => files(f), table: () => grid(f), sequence: () => sequence(f), checks: () => checks(f), layers: () => layers(f),
+    diff: () => diff(f), trace: () => trace(f), files: () => files(f), table: () => grid(f), sequence: () => sequence(f), checks: () => checks(f), layers: () => layers(f),
     board: () => board(f, url),
   };
+  if (rail.parts.length > 1) f = { ...f, kicker: undefined }; // the strip already names the section
   const b = make[f.layout]();
   const words = f.layout === "title" ? "" : el("div", "kicker", f.kicker, "kicker") + el("div", "heading", f.heading, "heading");
-  const page = `<div class="layout ${b.cls}" data-max="${b.max}" data-min="${b.min ?? 26}">${words ? `<div class="head">${words}</div>` : ""}${b.main}${b.after ?? ""}</div>`;
+  const where = rail.parts.length < 2 ? "" : `<div class="where-am-i">${rail.parts.map((p, i) => `<span class="${i === rail.at ? "here" : i < rail.at ? "past" : ""}">${esc(p)}</span>`).join("")}</div>`;
+  const page = `<div class="layout ${b.cls}" data-max="${b.max}" data-min="${b.min ?? 26}">${words ? `<div class="head">${words}</div>` : ""}${b.main}${b.after ?? ""}</div>${where}`;
   return `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}${PARTS_CSS}${css}</style></head><body>${page}${SCRIPT}</body></html>`;
 }

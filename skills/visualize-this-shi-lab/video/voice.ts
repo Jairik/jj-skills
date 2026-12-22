@@ -58,15 +58,15 @@ export function pickVoice(build: string, { flag, random, set }: { flag?: string;
   return { voice, lang: voice === "bm_george" ? "en-gb" : "en-us" };
 }
 
-export interface Voiced { file: string; duration: number }
+export interface Voiced { file: string; duration: number; words: number[] } // words: when each word of the spoken text starts
 // A clip is usable only when its cue file still lists exactly this sentence and its length matches.
 function cached(file: string, sentence: string): Voiced | null {
   try {
     const wav = lstatSync(file);
     if (!wav.isFile() || !lstatSync(`${file}.json`).isFile()) return null;
-    const { duration, cues } = JSON.parse(readFileSync(`${file}.json`, "utf8")) as { duration: number; cues: Cue[] };
-    const ok = duration > 0 && wav.size === HEADER + 2 * Math.round(duration * RATE) && cues.length === 1 && cues[0].text === sentence;
-    return ok ? { file, duration } : null;
+    const { duration, cues } = JSON.parse(readFileSync(`${file}.json`, "utf8")) as { duration: number; cues: (Cue & { words?: number[] })[] };
+    const ok = duration > 0 && wav.size === HEADER + 2 * Math.round(duration * RATE) && cues.length === 1 && cues[0].text === sentence && Array.isArray(cues[0].words);
+    return ok ? { file, duration, words: cues[0].words! } : null;
   } catch {
     return null;
   }
