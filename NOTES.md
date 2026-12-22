@@ -165,7 +165,7 @@ Confirmed: also add the symlink `.claude/skills/verify → ../../.agents/skills/
 | Skill | Does | Built from |
 |---|---|---|
 | `prototype-this-shi` | orchestrator writes the creative brief; N workers (default 5) build variants; standalone HTML in one viewer with a switcher | Matt `prototype` + explicit worker fan-out |
-| `visualize-this-shi-ketchup`, `-narrated`, `-youtube` (experimental; merge into `visualize-this-shi` later) | worker-made explanatory video of a change. Arg `before` (input: plan/brief) or `after` (input: diff + closing summary). Main agent writes only a short context note | pstack `ketchup-video`; ohade/narrated-explainer; our own take |
+| `visualize-this-shi-youtube` (experimental; `-ketchup` and `-narrated` removed 2026-12-22) | worker-made explanatory video of a change. Arg `before` (input: plan/brief) or `after` (input: diff + closing summary). Main agent writes only a short context note | pstack `ketchup-video`; ohade/narrated-explainer; our own take |
 | `braindump` | ramble (text or pasted transcript, no audio in V1) → table of every actionable item (item, suggested level, 1-line prompt) → user picks → each pick launches a new T3 thread whose first message is `/jjx <refined prompt>`. Non-actionable notes go in a collapsed "parked" list. Outside T3: print the prompts | new |
 | `handoff-t3` (was `explain-this`, was `handoff-t3code`) | detour from grilling: spawn an interactive child thread to talk one question through (question + short context, no transcript): visuals, labelled trade-offs, definitions. When the user says so, the child sends a ≤5-line decision note back to the parent (`t3_thread_send`, queued); the parent stays open | new; T3 only (stops elsewhere); child inherits the thread's model unless given `model:provider/model@effort`; same worktree |
 | `look-for-stale-tickets` | report stale or closable tickets. Stale = no change in 14 days, or the linked human issue is closed. Only reports; closing asks first | new (tiny) |
@@ -273,6 +273,16 @@ Flags: `-a '*'` targets every agent; `owner/repo@skill` is shorthand for `-s`.
 | Agent writes | slide text | `story.json` + `scene.js` animation code | sim model + 60–140 line scene |
 | Worker fit | moderate (no renderer) | moderate (CLI checks/snapshots help) | poor (heavy, multi-reviewer) |
 | License | MIT | MIT (some GPL/LGPL deps) | MIT |
+
+**Video rework (2026-12-22):** the main agent writes `script.json` (numbered facts, each used or skipped with a reason) and a worker draws `visuals.json`; two worker-written scripts had each dropped or stretched facts. Eight layouts with text that sizes itself replace most custom HTML, which had taken 17 to 27 minutes a video. HyperFrames looked better but took a worker 456 s for five slides, so only its look was copied. Kept our own renderer.
+
+**Video templates and themes (2026-12-22):** the goal is explaining dense diffs fast, so six templates hold real detail (`diff`, `files`, `table`, `sequence`, `checks`, `layers`), and `board` lets the worker build its own from a component library. Templates come first, `board` next, custom HTML last. Six themes, `slate` by default, saved as `video.theme` in the config and nameable per video. Speech is about 14% faster (20% was a bit too fast), and a narrated slide waits at most 1 s past its voice: the old reading rule would have frozen a dense slide.
+
+**Video lab (2026-12-22):** the user found reveal-driven motion "meh". `visualize-this-shi-lab` is a full copy, renderer included, so `-youtube` stays as approved while styles are tried. A style reinterprets the same cues (`motion.ts`), so templates and scripts work in all of them. The voice now talks over the motion instead of waiting for it.
+
+**Video styles (2026-12-22):** the user kept all five and made `live` the default, saved as `video.motion`; the lab renderer moved into the main skill, and the two now match. Sentences may run to 35 words (was 20, which boxed the writer in); long captions are split to fit two lines.
+
+**Engine review (Gemini 4 Neon, 2026-12-22):** it advised keeping JSON templates, voice and checks, and moving rendering to HyperFrames for continuous motion. It reviewed the version before the lab. Measured since: the lab renders a 112 s `live` video in about 30 s, because only moving frames are captured; HyperFrames' measured 0.65 to 0.81 s per second would be about 73 to 91 s. HyperFrames wins only when nearly every frame moves (ours: 37 s for 30 s of nonstop motion on two slides). Remotion was slower still, with a paid license for larger companies. Kept our renderer; revisit if videos should never rest.
 
 **Video decisions (confirmed):** build **all three now**, as their own batch after the MVP check; the user gives feedback from real use. Output: `.jjx/videos/<slug>.mp4`. Deps (Kokoro, ffmpeg, Chromium) are listed in PREREQUISITES.md and checked by `setup-jjx`. `-youtube` screenshots: `after` drives the app through `verify` (fallback `run`), else styled code/diff snippets; `before` uses Mermaid diagrams and prototype HTML as stills.
 

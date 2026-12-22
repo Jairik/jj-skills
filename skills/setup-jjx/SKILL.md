@@ -20,7 +20,7 @@ The current setup schema is **1**.
 
 ## 2. Global defaults
 
-Show one line per section, with values from the global file (from the template on a first run): **Roles**, **Levels**, **Risk** (thresholds and glob counts), **Prototype**, **Review**. Mark each unavailable model with ✗.
+Show one line per section, with values from the global file (from the template on a first run): **Roles**, **Levels**, **Risk** (thresholds and glob counts), **Prototype**, **Video** (theme, motion), **Review**. Mark each unavailable model with ✗.
 
 Ask **"Use these defaults?"** The answer is yes, or the sections to edit (multi-select). If any model is ✗, Roles must be edited.
 
@@ -85,7 +85,7 @@ Never edit `AGENTS.md` or `CLAUDE.md`, and never create tracker labels: `map-thi
 ## 6. Show
 
 - Run `bun <jjx>/scripts/config.ts --sources` and show the output.
-- Report only what is missing: `bun`; `gh` when the external tracker is `github`; the Linear MCP tools when it is `linear`. If any `visualize-this-shi-*` skill is installed, run `bun <jjx>/scripts/video/doctor.ts` and show each `missing` line.
+- Report only what is missing: `bun`; `gh` when the external tracker is `github`; the Linear MCP tools when it is `linear`. If `visualize-this-shi-youtube` is installed, run `bun <jjx>/scripts/video/doctor.ts` and show each `missing` line.
 - Under B and C, list the files to commit.
 
 ## Re-runs

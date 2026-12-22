@@ -40,6 +40,10 @@ dir = ".jjx/tickets"
 [prototype]
 workers = 5
 
+[video]
+theme = "slate"          # look of explainer videos: slate | paper | forest | blueprint | neon | brutal
+motion = "live"          # how they move: live | spotlight | camera | map | reveal
+
 [review]
 template = ""              # empty = bundled default
 

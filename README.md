@@ -20,9 +20,8 @@ A small, harness-agnostic skill suite for coding agents (T3 Code, Claude Code, C
 | `cmd-subagent-prefer-free-zdr` | Wraps `cmd-subagent` to try free ZDR-capable models first, then fall back to the default. |
 | `prototype-this-shi` | Fans a UI idea out to N workers (default 5) as standalone HTML variants in one viewer with tabs and keys. Calls Matt's `prototype`. |
 | `review-pr` | Reviews PR #N with one or more models (`--pr`, `--models`, `review.template`), merged into `.jjx/reviews/pr-<n>.md`. Posting asks first. From pstack's `thermo-nuclear-review` and Matt's `code-review`. |
-| `visualize-this-shi-ketchup` | Short silent video of subtitled slides explaining a change, `before` or `after`. Experimental. |
-| `visualize-this-shi-narrated` | The same, with a local Kokoro voice and captions. Experimental. |
-| `visualize-this-shi-youtube` | Narrated explainer with timed reveals. Uses `roles.worker` for the scene and, when needed, a parallel screen capture. Experimental. |
+| `visualize-this-shi-youtube` | Narrated explainer whose pictures act out the change. The main agent writes a fact-checked script; `roles.worker` draws it from fourteen templates or its own `board` of ready-made components, in one of six themes, and, when needed, captures screens in parallel. Experimental. |
+| `visualize-this-shi-lab` | A separate copy of the video skill, renderer included, for trying new styles before they move to the main one. Experimental. |
 | `deslop` | Removes AI-generated code slop (keeps helpful comments). From pstack. |
 | `create-verification-skill` | Generates a repo's `verify` skill that drives the app like a user. From pstack. |
 | `maintain-verification-skill` | Keeps that `verify` skill honest as the code changes. From pstack. |

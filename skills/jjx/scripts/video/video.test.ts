@@ -210,7 +210,7 @@ test.skipIf(!hasRenderer)("a color class wins over a layout's own colors", async
 
 test.skipIf(!hasRenderer)("a screenshot shrinks to fit beside its callouts and under its heading", async () => {
   const blue = (r: number, g: number, b: number) => b > 150 && r < 80 && g < 130;
-  const ok = (r: number, g: number, b: number) => g > 180 && r < 100 && b > 100 && b < 180;
+  const ok = (r: number, g: number, b: number) => g > 220 && r > 170 && b < 130;
   const dir = join(base, "fit-wide");
   mkdirSync(dir, { recursive: true });
   ffmpeg("-f", "lavfi", "-i", "color=c=0x3366aa:s=1200x750", "-frames:v", "1", join(dir, "app.png"));
@@ -231,12 +231,35 @@ test.skipIf(!hasRenderer)("a screenshot shrinks to fit beside its callouts and u
   expect(shot[3]).toBeLessThan(badge[1]);
 }, 60_000);
 
-test.skipIf(!hasRenderer)("an arrow between boxes too close for it fails the slide", async () => {
-  const nodes = [{ text: "scene.json", at: [1, 1] }, { text: "layout.ts", at: [2, 1] }] as any;
-  await expect(still("no-room", { layout: "flow", grid: [12, 1], nodes, edges: [{ from: "scene.json", to: "layout.ts" }] })).rejects.toThrow(
-    'no room for the arrow from "scene.json"',
-  );
+test.skipIf(!hasRenderer)("text or an arrow label with no room fails the slide, naming it", async () => {
+  const flow = (columns: number, text: string, label?: string): LayoutFields => ({
+    layout: "flow", grid: [columns, 1], nodes: [{ text, at: [1, 1] }, { text: "layout.ts", at: [2, 1] }], edges: [{ from: text, to: "layout.ts", label }],
+  });
+  await expect(still("no-text-room", flow(12, "scene.json"))).rejects.toThrow('too much text: "scene.json" does not fit');
+  await expect(still("no-label-room", flow(6, "plan", "a label far longer than its arrow"))).rejects.toThrow('no room for the label "a label far longer than its arrow"');
+  const items = Array.from({ length: 24 }, (_, i) => `a line that takes room number ${i}`);
+  await expect(still("too-long", { layout: "compare", sides: [{ items }, { text: "x" }] })).rejects.toThrow("too much text");
 }, 30_000);
+
+test.skipIf(!hasRenderer)("every layout draws, and its text grows to use the slide", async () => {
+  const lit = (r: number, g: number, b: number) => r + g + b > 420; // text and bars, not cards or background
+  const short = { text: "Short", at: [1, 1] as [number, number] };
+  const slides: LayoutFields[] = [
+    { layout: "title", title: "Short", points: ["One", "Two"] },
+    { layout: "number", stats: [{ value: "42" }] },
+    { layout: "compare", sides: [{ text: "One" }, { text: "Two" }], arrow: true },
+    { layout: "steps", steps: Array.from({ length: 6 }, (_, i) => ({ text: `Step ${i}` })) },
+    { layout: "timeline", events: [{ at: "1 s", text: "One" }, { at: "2 s", text: "Two" }] },
+    { layout: "chart", bars: [{ label: "One", value: 1 }, { label: "Two", value: 2 }] },
+    { layout: "flow", nodes: [short, { text: "Next", at: [2, 1] }], edges: [{ from: "Short", to: "Next", label: "then" }] },
+    { layout: "columns", columns: [{ text: "One" }, { lines: ["two"] }] },
+  ];
+  for (const f of slides) {
+    const box = bounds(await still(`grow-${f.layout}`, f), lit)!;
+    expect(box[2] - box[0]).toBeGreaterThan(f.layout === "number" ? 100 : 600);
+    expect(Math.min(...box)).toBeGreaterThan(0);
+  }
+}, 60_000);
 
 test.skipIf(!chromium)("parallel capture writes the same frames as one at a time", async () => {
   const dir = join(base, "parallel");
@@ -518,16 +541,64 @@ test.skipIf(!hasRenderer)("voice flags leave a silent scene alone", () => {
   expect(run("render.ts", dir, process.env, ["--voice"]).out).toContain("--voice needs");
 }, 60_000);
 
-test("doctor --skill checks only that skill's tools", () => {
+test.skipIf(!hasVoice)("a locked script and its visuals render, reusing the voice script.ts made", () => {
+  const dir = join(base, "locked");
+  mkdirSync(dir);
+  const script = { facts: { F1: "The queue answers at once.", F2: "14 files." }, skip: { F2: "trivia" }, slides: [{ facts: ["F1"], narration: "A job arrives. The queue answers at once." }] };
+  const visuals = (cue: number, extra = {}) => [{ layout: "compare", sides: [{ text: "Job" }, { text: "Answer in 9 ms", cue }], ...extra }];
+  const write = (name: string, v: unknown) => writeFileSync(join(dir, name), JSON.stringify(v));
+  write("script.json", script);
+  const voiced = run("script.ts", dir);
+  expect(voiced.out).toContain("script ok: 1 slides, 2 sentences, 1 facts used, 1 skipped");
+  expect(voiced.code).toBe(0);
+  expect(run("render.ts", dir).out).toContain("visuals.json");
+
+  write("visuals.json", visuals(3, { nodes: [] }));
+  expect(run("render.ts", dir, process.env, ["--slides"]).out).toContain('compare: "nodes" is not shown here');
+  write("visuals.json", visuals(3));
+  expect(run("render.ts", dir, process.env, ["--slides"]).out).toContain('data-cue="3" must be a sentence number from 2 to 2');
+  write("visuals.json", visuals(2));
+  const slides = run("render.ts", dir, process.env, ["--slides"]);
+  expect(slides.out).toContain("note: slide 1 shows 9, which no fact contains");
+  expect(slides.out).toContain("slides ok: 1 slides, 1 reveals");
+  expect(existsSync(`${dir}.mp4`)).toBe(false);
+
+  const r = run("render.ts", dir);
+  expect(r.code).toBe(0);
+  expect(r.out).not.toContain("Kokoro:");
+  expect(run("check.ts", dir).out).toContain("PASS");
+
+  write("script.json", { ...script, skip: {} });
+  expect(run("render.ts", dir).out).toContain("fact F2 is never used");
+}, 180_000);
+
+test("doctor lists missing tools and rejects arguments", () => {
   const doctor = (...args: string[]) => {
     const r = Bun.spawnSync(["bun", join(import.meta.dir, "doctor.ts"), ...args], { env: { ...process.env, HOME: base, JJX_KOKORO_DIR: base } });
     return { code: r.exitCode, out: r.stdout.toString() + r.stderr.toString() };
   };
-  const ketchup = doctor("--skill", "ketchup").out;
-  expect(ketchup).not.toMatch(/uv \(|kokoro|mermaid/);
-  const narrated = doctor("--skill", "narrated").out;
-  expect(narrated).toContain("missing kokoro model");
-  expect(narrated).not.toContain("mermaid");
-  expect(doctor("--skill", "youtube").out).toContain("missing mermaid");
-  for (const bad of [["--skill"], ["--skill", "bogus"], ["--nope", "ketchup"]]) expect(doctor(...bad)).toMatchObject({ code: 1 });
+  const { code, out } = doctor();
+  expect(code).toBe(1);
+  expect(out).toContain("missing kokoro model");
+  expect(out).toContain("missing mermaid");
+  expect(doctor("--skill")).toMatchObject({ code: 1, out: expect.stringContaining("usage") });
 });
+
+for (const motion of ["spotlight", "camera", "live", "map"])
+  test.skipIf(!hasVoice)(`the ${motion} style renders and passes the check`, () => {
+    const dir = join(base, `motion-${motion}`);
+    mkdirSync(dir, { recursive: true });
+    const slides = [
+      { layout: "sequence", actors: ["a", "b"], messages: [{ from: "a", to: "b", text: "ask" }, { from: "b", to: "a", text: "answer", cue: 2 }], narration: "One side asks. The other one answers." },
+      { layout: "diff", lines: ["-old()", "+fresh()"], notes: [{ on: "+fresh", text: "new", cue: 2 }], narration: "This was the old call. Here is the new one." },
+    ];
+    writeFileSync(join(dir, "scene.json"), JSON.stringify({ motion, slides }));
+    const made = run("render.ts", dir);
+    expect(made.out).toContain("2 reveals");
+    const checked = run("check.ts", dir);
+    expect(checked.out).toContain("PASS");
+    const m = manifest(dir);
+    // The voice talks over the motion instead of waiting for it.
+    expect(m.slides[1].narration.start).toBeLessThan(m.slides[1].holdStart);
+    expect(m.slides[2].start - m.slides[1].holdEnd).toBeCloseTo(motion === "map" ? 34 / 30 : 0.5, 2);
+  }, 120_000);

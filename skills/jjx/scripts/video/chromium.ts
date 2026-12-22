@@ -90,6 +90,15 @@ export async function captureAll(
   return parts;
 }
 
+// Chromium now and then returns one frame of a slide with an alpha channel. FFmpeg restarts its filters when the
+// pixel format changes inside a sequence, and the slide's hold is lost, so every frame is stored as plain RGB.
+export function opaque(png: Buffer): Buffer {
+  if (png[25] === 2) return png; // the PNG header's color type: 2 is RGB
+  const r = Bun.spawnSync(["ffmpeg", "-v", "error", "-f", "png_pipe", "-i", "-", "-pix_fmt", "rgb24", "-f", "image2pipe", "-c:v", "png", "-"], { stdin: png });
+  if (r.exitCode !== 0) throw new Error(`could not convert a frame: ${r.stderr.toString()}`);
+  return Buffer.from(r.stdout);
+}
+
 // In-page helpers. Each part seeks only the animations that started with it.
 const HELPERS = `window.__jjx = {
   seen: new Set(), anims: [],
@@ -109,9 +118,11 @@ const HELPERS = `window.__jjx = {
     return new Promise((r) => requestAnimationFrame(() => r(0)));
   },
   frame: () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
-  cues: () => [...new Set([...document.querySelectorAll("[data-cue]")].map((e) => Number(e.dataset.cue)))].sort((a, b) => a - b),
+  // The sentences on which something happens: reveals, or the beats of another motion style (motion.ts).
+  cues: () => window.jjxBeats ?? [...new Set([...document.querySelectorAll("[data-cue]")].map((e) => Number(e.dataset.cue)))].sort((a, b) => a - b),
   async reveal(n) {
     document.querySelectorAll('[data-cue="' + n + '"]').forEach((e) => (e.dataset.on = ""));
+    window.jjxBeat?.(n);
     await this.frame();
     return this.start();
   },
@@ -251,7 +262,7 @@ export async function launch(bin: string, timeout = 30_000): Promise<Browser> {
             await evaluate(sessionId, `__jjx.seek(${Math.min(f / fps, animSeconds) * 1000})`);
             // These PNGs are transient, so favor capture speed over compression.
             const { data } = await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true }, sessionId);
-            writeFileSync(join(outDir, String(k), `${String(f).padStart(4, "0")}.png`), Buffer.from(data, "base64"));
+            writeFileSync(join(outDir, String(k), `${String(f).padStart(4, "0")}.png`), opaque(Buffer.from(data, "base64")));
           }
           // An <img>'s words aren't text, so a screenshot never counts toward the hold.
           parts.push({ cue, frames, text: await evaluate(sessionId, "document.body ? document.body.innerText : ''") });

@@ -30,15 +30,5 @@ export async function synthesize(job: string) {
   if (await child.exited !== 0) throw new Error("narration failed (tts.py)");
 }
 
-// A driver can be installed even when the device or an encoding session is unavailable.
-export function encode(build: string, args: string[], out: string) {
-  const run = (codec: string[]) => Bun.spawnSync([
-    "ffmpeg", ...args, "-c:v", ...codec, "-pix_fmt", "yuv420p", "-movflags", "+faststart", out,
-  ], { cwd: build, stdout: "inherit", stderr: "inherit" }).exitCode === 0;
-  if (gpu && (existsSync("/dev/nvidia0") || Bun.which("nvidia-smi"))) {
-    if (run(["h264_nvenc", "-preset", "p3", "-cq", "20", "-b:v", "0"])) return "h264_nvenc";
-    console.warn("NVENC failed, retrying with libx264");
-  }
-  if (!run(["libx264", "-preset", "medium", "-crf", "20"])) throw new Error("ffmpeg failed");
-  return "libx264";
-}
+// A driver can be installed even when the device or an encoding session is unavailable, so callers still need a fallback.
+export const gpuEncoder = () => gpu && (existsSync("/dev/nvidia0") || !!Bun.which("nvidia-smi"));

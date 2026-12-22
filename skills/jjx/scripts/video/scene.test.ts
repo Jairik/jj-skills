@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  assFile, FADE, FPS, frameDistance, hasCaption, HOLD_PAD, MATCH, holdMeter, MIN_HOLD, NARRATION_DELAY, parseScene, plan,
+  assFile, captions, FADE, FPS, frameDistance, hasCaption, HOLD_PAD, MATCH, MAX_CAPTION, holdMeter, MIN_HOLD, NARRATION_DELAY, parseScene, plan,
   samePicture, sentences, slideCues, spoken, soundSpans, soundWithin, wordsAdded,
 } from "./scene.ts";
 
@@ -28,8 +28,8 @@ describe("parseScene", () => {
   });
 
   test("rejects a narration sentence too long for one caption", () => {
-    const long = `${"word ".repeat(21).trim()}.`;
-    expect(() => parseScene({ slides: [{ html: "a.html", narration: long }] })).toThrow("sentence over 20 words");
+    const long = `${"word ".repeat(36).trim()}.`;
+    expect(() => parseScene({ slides: [{ html: "a.html", narration: long }] })).toThrow("sentence over 35 words");
   });
 
   test("rejects a slide with both a subtitle and narration", () => {
@@ -95,6 +95,15 @@ describe("plan", () => {
 });
 
 describe("captions", () => {
+  test("a dense narrated slide waits one second past its voice, and a reveal follows sooner than a new slide", () => {
+    const hold = (next: object) => plan([{ frames: 1, added: 90, narration: 4 }, { frames: 1, added: 1, ...next }]).slides[0];
+    expect(hold({}).required).toBe(5);
+    expect(hold({}).hold / FPS).toBeCloseTo(NARRATION_DELAY + 5, 1);
+    expect(plan([{ frames: 1, added: 90 }]).slides[0].required).toBe(30);
+    const quick = (next: object) => plan([{ frames: 1, added: 0, narration: 4 }, { frames: 1, added: 1, ...next }]).slides[0].hold / FPS;
+    expect(quick({}) - quick({ cut: true })).toBeCloseTo(0.3, 1);
+  });
+
   test("a subtitle spans its whole clip", () => {
     const [p] = plan([{ frames: 1, added: 6 }]).slides;
     expect(slideCues(p, "Hello there.")).toEqual([{ start: 0, end: p.holdEnd / FPS, text: "Hello there." }]);
@@ -103,9 +112,26 @@ describe("captions", () => {
   test("narration cues start with the voice and stay up until the next one", () => {
     const p = plan([{ frames: 1, added: 1 }, { frames: 4, added: 1, narration: 3 }]).slides[1];
     const cues = slideCues(p, [{ start: 0, end: 1, text: "A." }, { start: 1.25, end: 3, text: "B." }]);
-    const offset = (p.holdStart - p.start) / FPS + NARRATION_DELAY;
+    const offset = p.lead / FPS + NARRATION_DELAY; // over the build-in, not after it
     expect(cues[0]).toEqual({ start: offset, end: offset + 1.25, text: "A." });
     expect(cues[1].end).toBe((p.holdEnd - p.start) / FPS);
+  });
+
+  test("a long sentence is captioned in pieces that fit, lose nothing and share its time", () => {
+    const long = "When the browser hands back a single frame in another pixel format, the encoder restarts its filters, drops the rest of that slide, and leaves every later picture out of step with the voice that explains it.";
+    const parts = captions(long);
+    expect(parts.length).toBe(2);
+    expect(parts.join(" ")).toBe(long);
+    expect(parts[0]).toEndWith(",");
+    expect(captions("Short one.")).toEqual(["Short one."]);
+    for (const t of ["word ".repeat(100).trim(), "x".repeat(400)]) expect(captions(t).join(" ")).toBe(t);
+    expect(Math.max(...captions("word ".repeat(100).trim()).map((c) => c.length))).toBeLessThanOrEqual(MAX_CAPTION);
+    const p = plan([{ frames: 1, added: 1, narration: 12 }]).slides[0];
+    const cues = slideCues(p, [{ start: 0, end: 10, text: long }, { start: 10.25, end: 12, text: "Then this." }]);
+    expect(cues.map((c) => c.text)).toEqual([...parts, "Then this."]);
+    expect(cues[1].start - cues[0].start).toBeCloseTo((10 * parts[0].length) / (long.length - 1), 3);
+    expect(cues[0].end).toBe(cues[1].start);
+    expect(cues[2].start - cues[0].start).toBeCloseTo(10.25, 3);
   });
 
   test("assFile writes centered cues and strips ASS markup", () => {

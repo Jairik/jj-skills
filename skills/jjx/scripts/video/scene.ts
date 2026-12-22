@@ -1,21 +1,27 @@
 // Pure parts of the video renderer: scene validation, word counts, timeline, captions,
 // and hold measurement. render.ts and check.ts do the I/O. See SCENE.md.
 import { LAYOUTS, type LayoutFields } from "./layout.ts";
+import { MOTIONS } from "./motion.ts";
+import { THEMES } from "./themes.ts";
 
 export const FPS = 30;
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
 export const STRIP = 120; // caption strip under the slide
 export const SLIDE_HEIGHT = HEIGHT - STRIP;
-export const STRIP_COLOR = "0x0b0c0f";
 export const FADE = 0.5; // transition between slides, seconds
 export const MAX_SLIDES = 24; // long-form videos; the skill keeps short ones to ten
-export const MAX_ANIM = 3; // build-in animation cap, seconds
+export const MAX_ANIM = 15; // motion cap, seconds; a sentence is about 8 at most
+export const STILL = 0.3; // a voiced picture rests at least this long after its motion
 export const MIN_HOLD = 1.5;
 export const HOLD_PAD = 0.5; // margin over the reading rule, so the check isn't on a knife edge
-export const NARRATION_DELAY = 0.3; // hold starts, then the voice
-export const NARRATION_TAIL = 0.5; // silence after the voice before the slide moves on
-export const MAX_SENTENCE_WORDS = 20; // one narration sentence = one caption cue (2 lines max)
+export const NARRATION_DELAY = 0.2; // hold starts, then the voice
+export const SENTENCE_GAP = 0.25; // silence between sentences on one slide
+export const NARRATION_TAIL = 0.4; // silence after the voice before the slide moves on
+export const REVEAL_TAIL = 0.1; // the same, before a reveal on the same slide
+export const READ_EXTRA = 1; // the longest a narrated picture waits for reading after the voice ends
+export const MAX_SENTENCE_WORDS = 35;
+export const MAX_CAPTION = 150; // characters; two lines in the strip. A longer sentence is captioned in pieces
 export const TRANSITIONS = ["fade", "fadeblack", "dissolve", "slideleft", "slideright", "slideup", "slidedown", "smoothleft", "smoothright", "smoothup", "smoothdown", "wipeleft", "wiperight", "circleopen", "zoomin"];
 
 export interface Slide extends Partial<LayoutFields> {
@@ -23,8 +29,11 @@ export interface Slide extends Partial<LayoutFields> {
   subtitle?: string;
   narration?: string;
   transition?: string; // into this slide
+  motion?: string; // instead of the video's own
 }
 export interface Scene {
+  theme: string; // a key of THEMES
+  motion: string; // a key of MOTIONS
   voice: string;
   say: Record<string, string>; // written word -> how the narrator says it; captions keep the written word
   slides: Slide[];
@@ -33,7 +42,7 @@ export interface Scene {
 
 export function parseScene(raw: unknown): Scene {
   const errors: string[] = [];
-  const obj = (raw ?? {}) as { voice?: unknown; say?: unknown; slides?: unknown };
+  const obj = (raw ?? {}) as { voice?: unknown; theme?: unknown; motion?: unknown; say?: unknown; slides?: unknown };
   const slides = Array.isArray(obj.slides) ? (obj.slides as Slide[]) : [];
   if (slides.length === 0) errors.push("scene.slides must be a non-empty array");
   if (slides.length > MAX_SLIDES) errors.push(`${slides.length} slides; use at most ${MAX_SLIDES}`);
@@ -54,11 +63,19 @@ export function parseScene(raw: unknown): Scene {
     if (s?.transition !== undefined && !TRANSITIONS.includes(s.transition)) errors.push(`${n}: transition must be one of ${TRANSITIONS.join(", ")}`);
   });
   if (obj.voice !== undefined && typeof obj.voice !== "string") errors.push("voice must be a string");
+  const theme = obj.theme ?? "slate";
+  if (typeof theme !== "string" || !Object.hasOwn(THEMES, theme)) errors.push(`theme must be one of ${Object.keys(THEMES).join(", ")}`);
+  const motion = obj.motion ?? "live";
+  const known = (m: unknown) => typeof m === "string" && Object.hasOwn(MOTIONS, m);
+  if (!known(motion)) errors.push(`motion must be one of ${Object.keys(MOTIONS).join(", ")}`);
+  slides.forEach((s, i) => {
+    if (s?.motion !== undefined && !known(s.motion)) errors.push(`slide ${i + 1}: motion must be one of ${Object.keys(MOTIONS).join(", ")}`);
+  });
   const say = obj.say ?? {};
   if (typeof say !== "object" || Array.isArray(say) || Object.entries(say).some(([k, v]) => !k.trim() || typeof v !== "string" || !v.trim()))
     errors.push('say must map each written word to how it is spoken, e.g. {"AWS": "A W S"}');
   if (errors.length) throw new Error(errors.join("\n"));
-  return { voice: (obj.voice as string) ?? "af_heart", say: say as Record<string, string>, slides, narrated };
+  return { theme: theme as string, motion: motion as string, voice: (obj.voice as string) ?? "af_heart", say: say as Record<string, string>, slides, narrated };
 }
 
 // The text the narrator reads: each `say` key, as a whole word, becomes its spoken form. Longer keys win.
@@ -97,6 +114,7 @@ export interface PlanInput {
   added: number;
   narration?: number; // seconds of voice
   cut?: boolean; // a reveal on the same slide (data-cue): no fade into it
+  lead?: number; // frames of the transition into it, when it isn't a fade
 }
 export interface SlidePlan {
   lead: number; // incoming fade (frames)
@@ -104,9 +122,10 @@ export interface SlidePlan {
   hold: number; // still slide (frames)
   tail: number; // outgoing fade (frames)
   start: number; // clip start in the output (frames)
+  voice: number; // when the voice starts: right away, over the motion
   holdStart: number;
   holdEnd: number;
-  required: number; // seconds: added words / 3, or the voice if longer
+  required: number; // seconds: added words / 3, or the voice if longer; with a voice, at most READ_EXTRA past it
 }
 
 // Everything on the frame grid so xfade offsets and check timings line up exactly.
@@ -114,19 +133,25 @@ export function plan(inputs: PlanInput[]): { slides: SlidePlan[]; total: number 
   const fade = Math.round(FADE * FPS);
   let start = 0;
   const slides = inputs.map((inp, i) => {
-    const lead = i > 0 && !inp.cut ? fade : 0;
-    const tail = i < inputs.length - 1 && !inputs[i + 1].cut ? fade : 0;
+    const lead = i > 0 && !inp.cut ? (inp.lead ?? fade) : 0;
+    const tail = i < inputs.length - 1 && !inputs[i + 1].cut ? (inputs[i + 1].lead ?? fade) : 0;
     const anim = inp.frames - 1;
-    const read = inp.added / 3;
-    const voice = inp.narration === undefined ? 0 : NARRATION_DELAY + inp.narration + NARRATION_TAIL;
-    const hold = Math.ceil(Math.max(MIN_HOLD, read + HOLD_PAD, voice) * FPS);
+    // Code and tables are looked up, not read through, so a dense slide follows its voice.
+    const read = Math.min(inp.added / 3, (inp.narration ?? Infinity) + READ_EXTRA);
+    const pad = inp.narration === undefined ? HOLD_PAD : NARRATION_DELAY; // so the wait is counted from the voice's end
+    const voice = inp.narration === undefined ? 0 : NARRATION_DELAY + inp.narration + (inputs[i + 1]?.cut ? REVEAL_TAIL : NARRATION_TAIL);
+    // A voiced picture is read and explained while it moves, so its motion counts.
+    const hold = inp.narration === undefined
+      ? Math.ceil(Math.max(MIN_HOLD, read + pad) * FPS)
+      : Math.max(Math.ceil(STILL * FPS), Math.ceil(Math.max(MIN_HOLD, read + pad, voice) * FPS) - anim);
     const s: SlidePlan = {
       lead, anim, hold, tail, start,
+      voice: start + lead + Math.round(NARRATION_DELAY * FPS),
       holdStart: start + lead + anim,
       holdEnd: start + lead + anim + hold,
       required: Math.max(read, inp.narration ?? 0),
     };
-    start += lead + anim + hold + tail - (tail ? fade : 0);
+    start += lead + anim + hold; // the tail is the next one's lead
     return s;
   });
   const last = slides[slides.length - 1];
@@ -150,7 +175,8 @@ const assTime = (t: number) => {
 const assText = (t: string) => t.replace(/[{}]/g, (c) => (c === "{" ? "(" : ")")).replace(/\\/g, "/").replace(/\s+/g, " ").trim();
 
 // Captions centered in the strip below the slide, at most two lines.
-export function assFile(cues: Cue[]): string {
+export function assFile(cues: Cue[], color = "#ffffff"): string {
+  const bgr = `&H00${color.slice(5, 7)}${color.slice(3, 5)}${color.slice(1, 3)}`.toUpperCase();
   const y = SLIDE_HEIGHT + STRIP / 2;
   return [
     "[Script Info]",
@@ -161,7 +187,7 @@ export function assFile(cues: Cue[]): string {
     "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    "Style: Default,Noto Sans,44,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,160,160,0,1",
+    `Style: Default,Noto Sans,44,${bgr},${bgr},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,160,160,0,1`,
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -170,15 +196,35 @@ export function assFile(cues: Cue[]): string {
   ].join("\n");
 }
 
+// A sentence as captions that each fit the strip, cut near even lengths, at punctuation where there is some.
+export function captions(text: string): string[] {
+  const n = Math.ceil(text.length / MAX_CAPTION);
+  if (n < 2) return [text];
+  const goal = text.length / n;
+  const cuts = Array.from(text.matchAll(/([,;:\u2014]?) /g), (m) => ({ at: m.index + m[1].length, off: Math.abs(m.index - goal) - (m[1] ? goal / 3 : 0) })).filter((c) => c.at <= MAX_CAPTION);
+  if (!cuts.length) return [text];
+  const { at } = cuts.reduce((a, b) => (b.off < a.off ? b : a));
+  return [text.slice(0, at), ...captions(text.slice(at + 1))];
+}
+
 // Per-slide caption cues relative to the slide's clip. A subtitle stays up for the whole
 // clip; narration cues follow the voice, each held until the next one starts.
 export function slideCues(p: SlidePlan, caption: string | { start: number; end: number; text: string }[]): Cue[] {
   const clipEnd = (p.holdEnd + p.tail - p.start) / FPS;
   if (typeof caption === "string") return [{ start: 0, end: clipEnd, text: caption }];
-  const offset = (p.holdStart - p.start) / FPS + NARRATION_DELAY;
-  return caption.map((c, i) => ({
+  const offset = (p.voice - p.start) / FPS;
+  // Pieces of one sentence share its time by length: the voice is one clip, with no timings inside it.
+  const pieces = caption.flatMap((c) => {
+    let t = c.start;
+    return captions(c.text).map((text, _, all) => {
+      const start = t;
+      t += ((c.end - c.start) * text.length) / all.reduce((sum, x) => sum + x.length, 0);
+      return { start, text };
+    });
+  });
+  return pieces.map((c, i) => ({
     start: offset + c.start,
-    end: i + 1 < caption.length ? offset + caption[i + 1].start : clipEnd,
+    end: i + 1 < pieces.length ? offset + pieces[i + 1].start : clipEnd,
     text: c.text,
   }));
 }
@@ -250,7 +296,7 @@ export function hasCaption(px: Uint8Array): boolean {
   let text = 0;
   for (const v of px) {
     if (Math.abs(v - bg) <= 8) plain++;
-    if (v > bg + 80) text++;
+    if (Math.abs(v - bg) > 80) text++;
   }
   return plain / px.length > 0.8 && text >= 40;
 }

@@ -17,6 +17,7 @@ import wave
 from pathlib import Path
 
 GAP = 0.25  # seconds of silence between sentences
+TAIL = 0.08  # kept after the last sound of a sentence, so it can fade
 
 model_dir = Path(os.environ.get("JJX_KOKORO_DIR") or Path.home() / ".cache/jjx/kokoro")
 model, voices = model_dir / "kokoro-v1.0.onnx", model_dir / "voices-v1.0.bin"
@@ -45,6 +46,10 @@ for item in job["items"]:
     parts, cues, t, rate = [], [], 0.0, 24000
     for text, said in zip(item["sentences"], item.get("spoken") or item["sentences"]):
         samples, rate = kokoro.create(said, voice=voice, speed=job.get("speed", 1.0), lang=lang)
+        # Kokoro ends each sentence with about half a second of silence; GAP and render.ts set the pauses instead.
+        loud = np.flatnonzero(np.abs(samples) > 0.01)
+        if len(loud):
+            samples = samples[: loud[-1] + int(TAIL * rate)]
         if parts:
             parts.append(np.zeros(int(GAP * rate), dtype=np.float32))
             t += GAP
@@ -52,9 +57,13 @@ for item in job["items"]:
         parts.append(samples)
         t += len(samples) / rate
     pcm = (np.clip(np.concatenate(parts), -1, 1) * 32767).astype("<i2").tobytes()
-    with wave.open(item["out"], "wb") as w:
+    # Written aside, then renamed: a render that starts early never reads half a clip.
+    part = f'{item["out"]}.{os.getpid()}.part'
+    with wave.open(part, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(rate)
         w.writeframes(pcm)
-    Path(item["out"] + ".json").write_text(json.dumps({"duration": t, "cues": cues}))
+    os.replace(part, item["out"])
+    Path(part).write_text(json.dumps({"duration": t, "cues": cues}))
+    os.replace(part, item["out"] + ".json")

@@ -1,0 +1,52 @@
+/* Base styles render.ts injects before each slide's own styles. Slide = 1920x960. */
+@font-face { font-family: "Inter"; src: url("JJX_FONTS/inter.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Space Grotesk"; src: url("JJX_FONTS/space-grotesk.woff2") format("woff2"); font-weight: 300 700; }
+@font-face { font-family: "Source Serif"; src: url("JJX_FONTS/source-serif.woff2") format("woff2"); font-weight: 200 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("JJX_FONTS/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; }
+:root {
+  --bg: #07110f; --fg: #f4f1e6; --muted: #93a39c; --line: #2a3d37; --card: #10201c; --card-top: #162c26; --code: #050c0a;
+  --accent: #63e6d5; /* the thing being explained */
+  --ok: #c8ff5a;     /* done, passing, added */
+  --bad: #ff7b72;    /* failed, broken, removed */
+  --wait: #ffc05c;   /* changed, waiting on the user */
+  --glow-a: #1c5650; --glow-b: #2a3d12; /* background light, top right and bottom left */
+  --mono: "JetBrains Mono", "Noto Sans Mono", ui-monospace, monospace;
+  --body: "Inter", "Noto Sans", system-ui, sans-serif; --display: var(--body); /* headings and big numbers */
+  --kicker: var(--ok); --bar: #ffffff0d; --syn-str: #e6c9a8; --syn-key: #9cc7f0; /* code: strings, keywords */
+  --radius: 24px; --tag-radius: 10px; --bar-radius: 10px; --mark-radius: 50%; --border: 2px; --shadow: 0 24px 60px #0006;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1920px; height: 960px; overflow: hidden; }
+body {
+  background: radial-gradient(900px 620px at 100% 0%, var(--glow-a), transparent 72%), radial-gradient(900px 560px at 0% 100%, var(--glow-b), transparent 72%), var(--bg);
+  color: var(--fg);
+  font: 500 40px/1.3 var(--body);
+  display: flex; align-items: center; justify-content: center; gap: 64px; padding: 64px;
+}
+.box { background: linear-gradient(150deg, var(--card-top), var(--card)); border: var(--border) solid var(--line); border-radius: var(--radius); padding: 28px 40px; box-shadow: var(--shadow); }
+.accent { color: var(--accent); border-color: var(--accent); }
+.ok { color: var(--ok); border-color: var(--ok); }
+.bad { color: var(--bad); border-color: var(--bad); }
+.wait { color: var(--wait); border-color: var(--wait); }
+.muted { color: var(--muted); }
+.hl { background: color-mix(in srgb, var(--wait) 28%, transparent); border-radius: 8px; padding: 0 8px; }
+.code { font: 400 30px/1.45 var(--mono); font-variant-ligatures: none; white-space: pre; background: var(--code); border: var(--border) solid var(--line); border-radius: calc(var(--radius) * 0.8); padding: 24px 32px; box-shadow: var(--shadow); }
+.add { background: color-mix(in srgb, var(--ok) 20%, transparent); display: block; }
+.del { background: color-mix(in srgb, var(--bad) 20%, transparent); display: block; text-decoration: line-through; }
+.shot { max-width: 100%; max-height: 832px; border-radius: 14px; border: 2px solid var(--line); box-shadow: 0 24px 64px #0009; }
+.mermaid { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.mermaid svg { width: 100%; height: 100%; max-width: none !important; }
+.draw { stroke-dasharray: var(--len, 1200); stroke-dashoffset: var(--len, 1200); animation: jjx-draw 0.6s ease-out forwards; }
+
+/* Build-in motion. Finite only; the slide must be still once it ends. */
+.new { animation: jjx-in 0.5s ease-out both; }
+.pop { animation: jjx-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.zoom { animation: jjx-zoom 1.2s ease-out both; }
+.d1 { animation-delay: 0.3s; } .d2 { animation-delay: 0.6s; } .d3 { animation-delay: 0.9s; } .d4 { animation-delay: 1.2s; }
+[data-cue]:not([data-on]) :not([data-cue]) { animation: none !important; } /* starts with the reveal it is in */
+[data-cue]:not([data-on]) { visibility: hidden; animation: none !important; } /* shown when its sentence starts */
+@keyframes jjx-in { from { opacity: 0; transform: translateY(24px); } }
+@keyframes jjx-pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes jjx-zoom { from { transform: scale(1.12); } }
+@keyframes jjx-draw { to { stroke-dashoffset: 0; } }
+@keyframes jjx-grow { from { transform: scaleX(0); } }

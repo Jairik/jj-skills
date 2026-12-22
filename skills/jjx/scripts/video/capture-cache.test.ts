@@ -5,7 +5,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { captureLayouts, type CacheJob } from "./capture-cache.ts";
-import { findChromium, type CaptureOpts } from "./chromium.ts";
+import { findChromium, type CaptureOpts, opaque } from "./chromium.ts";
 
 const chromium = findChromium();
 const base = mkdtempSync(join(tmpdir(), "jjx-capture-cache-test-"));
@@ -177,3 +177,12 @@ test.skipIf(!chromium)("a link is never trusted or written through", async () =>
   expect(existsSync(s.marker)).toBe(true); // a linked entry is not followed
   expect(lstatSync(file).isSymbolicLink()).toBe(false);
 }, 90_000);
+
+test("a frame with an alpha channel is stored as RGB, and an RGB frame is left alone", () => {
+  const png = (format: string) => Buffer.from(Bun.spawnSync(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0x3366aa:s=32x16", "-frames:v", "1", "-pix_fmt", format, "-f", "image2pipe", "-c:v", "png", "-"]).stdout);
+  const [rgb, rgba] = [png("rgb24"), png("rgba")];
+  expect([rgb[25], rgba[25]]).toEqual([2, 6]);
+  expect(opaque(rgb)).toBe(rgb);
+  const fixed = opaque(rgba);
+  expect([fixed[25], fixed.readUInt32BE(16), fixed.readUInt32BE(20)]).toEqual([2, 32, 16]);
+});

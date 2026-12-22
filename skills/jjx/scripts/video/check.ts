@@ -2,15 +2,15 @@
 // Checks a rendered video against the measurable rules. Usage: bun check.ts <dir>  (after render.ts)
 // - at most 24 slides, landscape, a voice track only when narrated
 // - each hold, measured by matching the file's frames to the slide's still (not a still-frame
-//   detector) within its planned hold, is at least one second per three added words
-// - narrated: each slide's voice is heard during its narration, and plays inside its measured hold
+//   detector) within its planned hold, is at least one second per three added words (narrated: or one second past the voice)
+// - narrated: each slide's voice is heard during its narration, and plays between its start and the end of its measured hold
 // - every caption cue shows in the strip below the slide, at the middle of its time on the hold
 // Writes every cue frame and a contact sheet of the last frame per slide to build/check/. Exit 1 on failure.
 // A slide with data-cue reveals has a row per part: 2, then 2.3 from its third sentence.
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
-import { frameDistance, hasCaption, MATCH, MAX_SLIDES, holdMeter, SLIDE_HEIGHT, soundSpans, soundWithin, STRIP, WIDTH } from "./scene.ts";
+import { frameDistance, hasCaption, MATCH, MAX_SLIDES, holdMeter, READ_EXTRA, SLIDE_HEIGHT, soundSpans, soundWithin, STRIP, WIDTH } from "./scene.ts";
 
 const arg = process.argv[2];
 if (!arg || process.argv.length > 3) {
@@ -67,8 +67,9 @@ const [w, h] = [480, Math.round((480 * SLIDE_HEIGHT) / WIDTH)];
 const size = w * h * 3;
 const rgb = `scale=${w}:${h}:flags=area,format=rgb24`;
 // Match render.ts's RGB -> YUV444 -> YUV420 conversion, including saturated screenshot edges.
+// H.264 frames decode with their color samples at "left"; a reference without that differs at every saturated edge.
 const stills = m.slides.map((s: any) => readFileSync(join(build, s.still)));
-const data = ff(["-f", "image2pipe", "-c:v", "png", "-i", "-", "-vf", `format=yuv444p,format=yuv420p,${rgb}`, "-f", "rawvideo", "-"], Buffer.concat(stills));
+const data = ff(["-f", "image2pipe", "-c:v", "png", "-i", "-", "-vf", `format=yuv444p,format=yuv420p,setparams=chroma_location=left,${rgb}`, "-f", "rawvideo", "-"], Buffer.concat(stills));
 if (data.length !== size * stills.length) throw new Error("could not decode every reference still");
 const refs = stills.map((_: Buffer, i: number) => data.subarray(i * size, (i + 1) * size));
 for (let i = 1; i < refs.length; i++)
@@ -102,11 +103,13 @@ const rows: string[] = [];
 const concurrency = Math.min(8, Math.max(1, Math.floor(availableParallelism() / 2)));
 async function inspect(s: any, i: number) {
   const run = holds[i];
-  const hold = run ? (run[1] - run[0]) / fps : 0;
+  // A voiced picture is explained while it moves, so its time counts from its start; its still has to show, too.
+  const hold = run ? (s.narration ? run[1] / fps - s.start : (run[1] - run[0]) / fps) : 0;
   const notes: string[] = [];
+  const need = Math.min(s.added / 3, s.narration ? s.narration.end - s.narration.start + READ_EXTRA : Infinity);
   if (!run) notes.push("never fully on screen");
-  else if (hold + 1e-6 < s.added / 3) notes.push(`hold ${hold.toFixed(2)}s < ${(s.added / 3).toFixed(2)}s for ${s.added} words`);
-  const [a, b] = run ? [run[0] / fps, run[1] / fps] : [s.holdStart, s.holdEnd];
+  else if (hold + 1e-6 < need) notes.push(`hold ${hold.toFixed(2)}s < ${need.toFixed(2)}s for ${s.added} words`);
+  const [a, b] = run ? [s.narration ? s.start : run[0] / fps, run[1] / fps] : [s.start, s.holdEnd];
   if (s.narration && sound) {
     const { start, end } = s.narration;
     const heard = soundWithin(sound, start, end);
@@ -151,7 +154,7 @@ for (let i = 0; i < m.slides.length; i += concurrency) {
 if (sound) {
   const slack = 2 / fps;
   for (const [a, b] of sound) {
-    const inside = holds.some((r) => r && a >= r[0] / fps - slack && b <= r[1] / fps + slack);
+    const inside = holds.some((r, i) => r && a >= m.slides[i].start - slack && b <= r[1] / fps + slack);
     if (!inside) problems.push(`voice at ${a.toFixed(2)}-${b.toFixed(2)}s plays outside every slide's hold`);
   }
 }

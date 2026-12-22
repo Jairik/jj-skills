@@ -54,21 +54,21 @@ Add `-a '*'` to any `npx skills add` command to target every installed agent. Fo
 | --- | --- | --- |
 | Bun | required | Runs `jjx` scripts (`config.ts`, `risk.ts`, `index-playbooks.ts`, `check-playbooks.mjs`, `tickets.ts`, `prototype-index.ts`) with native TOML parsing |
 | `bun install` | contributors only | Installs the pinned dev tools (`typescript`, `@types/bun`, `@biomejs/biome`) for `bun run typecheck` and `bun run lint` |
-| Kokoro (via `uv`) | video skills only | Local TTS narration (`-narrated`, `-youtube`) |
+| Kokoro (via `uv`) | video skills only | Local TTS narration |
 | ffmpeg | video skills only | Video encoding, captions, and muxing |
 | Chromium | video skills only | Headless frame capture |
 
 ## Video skills
 
-For the `visualize-this-shi-*` skills only. Everything installs per user; nothing needs sudo except your distro's ffmpeg package. Check with `bun <jjx>/scripts/video/doctor.ts`.
+For `visualize-this-shi-youtube` only. Everything installs per user; nothing needs sudo except your distro's ffmpeg package. Check with `bun <jjx>/scripts/video/doctor.ts`.
 
 | Tool | Setup |
 | --- | --- |
 | ffmpeg (with libass and libx264) | Your package manager, e.g. `sudo pacman -S ffmpeg`, `sudo apt install ffmpeg`, or `brew install ffmpeg` |
 | Chromium | `npx -y playwright install --only-shell chromium` (into `~/.cache/ms-playwright`), or set `JJX_CHROMIUM` to any Chromium or Chrome binary |
 | uv | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
-| Kokoro model (~350 MB; `-narrated`, `-youtube`) | The commands below |
-| Mermaid (`-youtube` only) | The commands below |
+| Kokoro model (~350 MB) | The commands below |
+| Mermaid | The commands below |
 
 ```sh
 mkdir -p ~/.cache/jjx/kokoro && cd ~/.cache/jjx/kokoro
