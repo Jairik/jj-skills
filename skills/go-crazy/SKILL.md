@@ -4,7 +4,7 @@ description: Run a task autonomously to done with no human checks, in a worktree
 disable-model-invocation: true
 ---
 
-`<jjx>` is the absolute path of the sibling `jjx` skill directory. Run its scripts with the target repo root as the working directory. If `<jjx>/scripts/config.ts`, `<jjx>/scripts/risk.ts`, `<jjx>/SKILL.md`, `<jjx>/orchestrate.md`, `<jjx>/playbooks/INDEX.md`, `<jjx>/scripts/plan.ts`, `<jjx>/templates/ticket.md`, `<jjx>/templates/plan.md`, `<jjx>/templates/summary.md`, or `<jjx>/templates/report.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
+`<jjx>` is the absolute path of the sibling `jjx` skill directory. Run its scripts with the target repo root as the working directory. If `<jjx>/scripts/config.ts`, `<jjx>/scripts/risk.ts`, `<jjx>/SKILL.md`, `<jjx>/orchestrate.md`, `<jjx>/playbooks/INDEX.md`, `<jjx>/scripts/plan.ts`, `<jjx>/templates/ticket.md`, `<jjx>/templates/plan.md`, `<jjx>/templates/plan-summary.md`, `<jjx>/templates/summary.md`, or `<jjx>/templates/report.md` is missing, tell the user to reinstall with `--skill '*'` and stop.
 
 **You own the exit condition. Define done, then drive to it without stopping.** Done is every ticket `done`, `stuck`, or `skipped`. Do not park reversible work for the human or use `AskUserQuestion`. There is no token budget.
 

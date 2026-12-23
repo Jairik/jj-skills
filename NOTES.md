@@ -16,7 +16,7 @@ Prior-session briefs are inspiration only.
 ## Cross-cutting rules (confirmed)
 
 - **Pause before anything irreversible, at every level.** Source: pstack `autonomous-run` / `principle-never-block-on-the-human` ("surface only irreversible actions…"). Reversible work never waits on the human.
-- **Closing summary at every level** (scannable, ≤5 lines; brief at L0): goal · planned/actual verification · blast radius · side effects.
+- **Plan summary before execution, sectioned result summary after, at every level.** The plan summary renders inline before the first edit at L0–L1 or opens the approved plan at L2–L3; the final summary renders inline at the end (goal · planned/actual verification · blast radius · side effects). Never put either in a code block or a file.
 - **Assumptions are always printed**, even when the agent continues without approval.
 - **Worktrees by default at L1+** unless one is specified. **L0 works in place** unless the user asks for a worktree.
 - **Agent tickets and the jjx config are gitignored.**
@@ -87,7 +87,7 @@ If L3 discovers the task is far bigger than expected, it stops and recommends `m
 
 ## Verification ladder (confirmed)
 
-Every level reports in the closing summary's `Verified:` line. `failed` always blocks "done".
+Every level reports in the final summary's `Verified` section. `failed` always blocks "done".
 
 | | L0 | L1 | L2 | L3 |
 |---|---|---|---|---|
@@ -232,7 +232,7 @@ Proposed split:
 
 ```
 skills/<name>/SKILL.md
-skills/jjx/{playbooks,scripts,templates}/   # shared; templates = ticket, summary, report, review
+skills/jjx/{playbooks,scripts,templates}/   # shared; templates = ticket, plan, plan-summary, summary, report, review
 PREREQUISITES.md  NOTICE.md  forks.toml  NOTES.md
 ```
 
@@ -240,14 +240,36 @@ PREREQUISITES.md  NOTICE.md  forks.toml  NOTES.md
 
 Prefer Mermaid diagrams, tables, and visuals over walls of text. Concise, plain words, minimal jargon, without dropping any of the point. **User-facing output only**; agent-to-agent messages (worker evidence, reviewer input) stay terse and structured.
 
-**Closing summary (L1–L3):**
+**Plan summary (inline before execution):**
 ```
-Goal:         <one line>
-Verified:     <check> passed · <check> not run (why)
-Blast radius: <files/modules/callers touched>
-Side effects: <none | list>
+## Plan summary
+### Goal
+<one line>
+### Planned changes
+| Area | Planned change | Check |
+|---|---|---|
+| <file/module> | <what changes> | <check> |
+### Blast radius
+<files/modules/callers touched>
+### Side effects
+<none | list>
 ```
-L2/L3 also append it to the shared-understanding doc.
+
+**Result summary (inline after execution, L0–L3):**
+```
+## Summary
+### Goal
+<one line>
+### Verified
+- ✅ <check> passed
+- ❌ <check> failed (<why>)
+- ⏭ <check> not run (<why>)
+### Blast radius
+<files/modules/callers touched>
+### Side effects
+<none | list>
+```
+L2/L3 also append the result summary and ticket status table to the shared-understanding doc.
 
 ## Prerequisite catalog (confirmed idea)
 

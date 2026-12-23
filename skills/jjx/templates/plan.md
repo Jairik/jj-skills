@@ -2,9 +2,8 @@
 
 <!-- The pre-approval plan from /jjx at L2–L3. /go-crazy prints it too, without the closing line.
      Same sections in the same order in every chat. Cells stay on one line. Drop the lines marked L3 at L2.
+     After the title, render `<jjx>/templates/plan-summary.md` inline, filled in.
      Paste the Tickets table and the Ticket flow diagram from `bun <jjx>/scripts/plan.ts` unchanged. -->
-
-<What changes for the user, and why, in one or two sentences.>
 
 **Agents:** <planned> planned · ceiling <n> <!-- L3 -->
 **Finish:** <what happens at the end, e.g. tickets squash-merged into `jjx/<slug>`, one commit each, no push>
