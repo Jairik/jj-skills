@@ -656,11 +656,12 @@ describe("tickets.ts CLI", () => {
 
   test("stale resolves external_issue against the markdown issues folder without --closed", () => {
     const { repo, issues, tickets } = repoWithExternal();
+    const now = new Date();
     writeTicket(issues, "I-01.md", ticketFile("I-01", { status: "done" }));
     writeTicket(issues, "I-02.md", ticketFile("I-02"));
-    writeTicket(tickets, "T-01.md", ticketFile("T-01", { external_issue: "I-01" }));
-    writeTicket(tickets, "T-02.md", ticketFile("T-02", { external_issue: "I-02" }));
-    writeTicket(tickets, "T-03.md", ticketFile("T-03", { external_issue: "I-09" }));
+    writeTicket(tickets, "T-01.md", ticketFile("T-01", { external_issue: "I-01" }), 0, now);
+    writeTicket(tickets, "T-02.md", ticketFile("T-02", { external_issue: "I-02" }), 0, now);
+    writeTicket(tickets, "T-03.md", ticketFile("T-03", { external_issue: "I-09" }), 0, now);
 
     const out = run(["stale"], { cwd: repo }).out.split("\n");
     expect(out.some((l) => l.startsWith("closable: T-01 · external issue I-01 is closed"))).toBe(true);
